@@ -77,6 +77,10 @@ pub type BodyCache = Resource<BodyKey, Arc<Vec<u8>>>;
 /// `bodyKey` with `decoded`: the Body tab's bodies (G4). Read once a body
 /// is finished, so not refetched as a live flow changes.
 pub type DecodedCache = Resource<DecodedKey, Arc<DecodedBody>>;
+/// `decodedKey` (G5): a gRPC, protobuf, MessagePack or CBOR body decoded
+/// by the engine. A live body goes stale with its flow's deltas (and the
+/// viewer's 500 ms refresh), so a stream fills in.
+pub type ProtoCache = Resource<BodyKey, Arc<pm_model::DecodedBody>>;
 
 /// A WebSocket flow's messages under a filter (`wsHeadKey`).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -139,6 +143,7 @@ pub struct Caches {
     pub operation: Entity<OperationCache>,
     pub body: Entity<BodyCache>,
     pub decoded: Entity<DecodedCache>,
+    pub proto: Entity<ProtoCache>,
     pub ws_head: Entity<WsHeadCache>,
     pub ws_rows: Entity<WsRowsCache>,
     pub ws_payload: Entity<WsPayloadCache>,
@@ -190,6 +195,14 @@ pub fn caches(cx: &mut App) -> Caches {
                     }))
                 }
             }
+        }) as Fetcher<_, _>
+    });
+    let proto: Option<Fetcher<BodyKey, Arc<pm_model::DecodedBody>>> = engine.clone().map(|engine| {
+        Arc::new(move |k: &BodyKey| {
+            engine
+                .decode_body_in(k.flow.store, k.flow.id, k.part)
+                .map(Arc::new)
+                .map_err(|e| e.to_string())
         }) as Fetcher<_, _>
     });
     let body: Option<Fetcher<BodyKey, Arc<Vec<u8>>>> = engine.clone().map(|engine| {
@@ -249,6 +262,7 @@ pub fn caches(cx: &mut App) -> Caches {
         operation: cx.new(|_| Resource::new(operation)),
         body: cx.new(|_| Resource::new(body)),
         decoded: cx.new(|_| Resource::new(decoded)),
+        proto: cx.new(|_| Resource::new(proto)),
         ws_head: cx.new(|_| Resource::new(ws_head)),
         ws_rows: cx.new(|_| Resource::new(ws_rows)),
         ws_payload: cx.new(|_| Resource::new(ws_payload)),
@@ -278,6 +292,12 @@ pub fn flows_changed(store: StoreId, delta: &ViewDelta, cx: &mut App) {
         );
     });
     streams_changed(store, |id| everything || delta.changed.contains(&id), everything, cx);
+    caches.proto.update(cx, |c, cx| {
+        c.invalidate(
+            |k, _| k.flow.store == store && (everything || delta.changed.contains(&k.flow.id)),
+            cx,
+        )
+    });
     if everything {
         caches
             .body
@@ -520,6 +540,8 @@ pub struct SettingsCaches {
     pub autosave: Entity<Resource<(), pm_model::AutoSaveSettings>>,
     pub proto_schemas: Entity<Resource<(), Vec<pm_model::ProtoSchema>>>,
     pub proto_mappings: Entity<Resource<(), Vec<pm_model::ProtoMapping>>>,
+    /// The message types "Decode as…" offers (G5).
+    pub proto_types: Entity<Resource<(), Vec<String>>>,
     pub openapi_specs: Entity<Resource<(), Vec<pm_model::OpenApiSpec>>>,
     pub scripts: Entity<Resource<(), pm_model::ScriptSettings>>,
     pub mcp_token: Entity<Resource<(), String>>,
@@ -568,6 +590,7 @@ pub fn settings_caches(cx: &mut App) -> SettingsCaches {
         autosave: single(&e, |e| Ok(e.autosave_settings()), cx),
         proto_schemas: single(&e, |e| Ok(e.proto_schemas()), cx),
         proto_mappings: single(&e, |e| Ok(e.proto_mappings()), cx),
+        proto_types: single(&e, |e| Ok(e.proto_message_types()), cx),
         openapi_specs: single(&e, |e| Ok(e.openapi_specs()), cx),
         scripts: single(&e, |e| Ok(e.script_settings()), cx),
         mcp_token: single(&e, |e| Ok(e.mcp_token()), cx),

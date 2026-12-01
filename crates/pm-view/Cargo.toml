@@ -13,6 +13,10 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # JS and CSS Beautify (G4), in place of the Tauri UI's prettier.
 dprint-plugin-typescript = "0.101"
 malva = "0.16"
+# HTML Preview's safe copy (G5): the parser and DOM gpui-kit's HTML
+# renderer already uses.
+html5ever = "0.27"
+markup5ever_rcdom = "0.3"
 pm-model.workspace = true
 # Body search, markup tokens and GraphQL names (G4).
 regex.workspace = true

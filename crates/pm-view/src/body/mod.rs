@@ -8,13 +8,16 @@
 
 pub mod beautify;
 pub mod content;
+pub mod decoded;
 pub mod graphql;
 pub mod highlight;
+pub mod html_preview;
 pub mod json_doc;
 pub mod json_format;
 pub mod json_path;
 pub mod json_tree;
 pub mod markup;
+pub mod media;
 pub mod multipart;
 pub mod registry;
 pub mod search;

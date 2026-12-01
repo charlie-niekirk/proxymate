@@ -8,14 +8,20 @@
 //! Text viewers: JSON (re-indented without parsing values), JSON Tree,
 //! XML and HTML (re-indented), JavaScript and CSS (Beautify), Text (Wrap),
 //! Form, Multipart (a sub-viewer per part), GraphQL and Hex. Media and
-//! decoded viewers are G5's; until then their kinds offer Hex and the
-//! others in the dropdown.
+//! decoded viewers (G5): Image and SVG ([`image`]), Font ([`font`]), PDF,
+//! video and audio as native views ([`native`]), the HTML Preview
+//! ([`html`]), and gRPC and Decoded ([`decoded`]).
 //!
 //! Formatting, parsing and beautifying run on the background executor;
 //! the filter's body terms are marked in whichever viewer shows. Every
 //! viewer's menu ends with the body items ([`menus::body_items`]).
 
+pub mod decoded;
+pub mod font;
+pub mod html;
+pub mod image;
 pub mod menus;
+pub mod native;
 mod view;
 
 use std::collections::HashMap;
@@ -81,6 +87,16 @@ pub struct ChooseViewer {
     pub viewer: ViewerId,
 }
 
+/// Saves a body to a temporary file and opens it with the system's app
+/// for it (media the app can't show, AVIF).
+#[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
+#[action(namespace = proxymate, no_json)]
+pub struct OpenExternally {
+    pub flow: FlowRef,
+    pub part: BodyPart,
+    pub file_name: SharedString,
+}
+
 gpui_kit::actions!(
     proxymate,
     [
@@ -119,6 +135,42 @@ pub fn register(cx: &mut App) {
     cx.on_action(|a: &ChooseViewer, cx| choose(a.kind, a.viewer, cx));
     cx.on_action(|a: &CopyBody, cx| copy_body(a.flow, a.part, a.base64, cx));
     cx.on_action(|a: &SaveBody, cx| save_body(a.flow, a.part, a.file_name.to_string(), cx));
+    cx.on_action(|a: &OpenExternally, cx| open_externally(a.flow, a.part, a.file_name.to_string(), cx));
+    image::register(cx);
+    decoded::register(cx);
+    cx.on_app_quit(|_| async {
+        let _ = std::fs::remove_dir_all(native::media_dir());
+    })
+    .detach();
+}
+
+fn open_externally(flow: FlowRef, part: BodyPart, file_name: String, cx: &mut App) {
+    let bytes = loaded(flow, part, cx);
+    let engine = engine(cx);
+    let side = match part {
+        BodyPart::Request => "request",
+        BodyPart::Response => "response",
+    };
+    let path = native::media_path(&format!("{}-{}-{side}", flow.store, flow.id), &file_name);
+    let task = cx.background_spawn({
+        let path = path.clone();
+        async move {
+            std::fs::create_dir_all(native::media_dir()).map_err(|e| e.to_string())?;
+            match (engine, bytes) {
+                (Some(engine), _) => engine
+                    .save_body_in(flow.store, flow.id, part, true, &path)
+                    .map(|_| ())
+                    .map_err(|e| e.to_string()),
+                (None, Some(bytes)) => std::fs::write(&path, &*bytes).map_err(|e| e.to_string()),
+                (None, None) => Err("No body loaded".to_owned()),
+            }
+        }
+    });
+    cx.spawn(async move |cx| match task.await {
+        Ok(()) => cx.update(|cx| cx.open_with_system(&path)),
+        Err(err) => cx.update(|cx| report_error("Couldn't open the body", err, cx)),
+    })
+    .detach();
 }
 
 /// The bytes the Body tab has for a body, if any are loaded.
@@ -280,8 +332,13 @@ enum PartBody {
     Inline(SharedString),
     Text(Surface),
     Hex(Entity<HexView>),
-    Message(SharedString),
+    /// A media viewer (G5): an image, a font, or a native view of
+    /// [`NATIVE_PART_HEIGHT`].
+    Media(gpui_kit::AnyView, Option<f32>),
 }
+
+/// A PDF, video or audio part's height in its card.
+const NATIVE_PART_HEIGHT: f32 = 320.0;
 
 enum Shown {
     Message(SharedString),
@@ -310,6 +367,10 @@ enum Shown {
         variables: Option<Surface>,
         extensions: Option<Surface>,
     },
+    Image(Entity<image::ImageView>),
+    Font(Entity<font::FontView>),
+    Native(Entity<native::NativeView>),
+    Html(Entity<html::HtmlPreview>),
 }
 
 /// What a [`Shown`] was built from: the body (by address), the viewer, and
@@ -330,6 +391,8 @@ pub struct BodyPane {
     source: Option<Source_>,
     shown: Option<Shown>,
     preparing: Option<Task<()>>,
+    /// gRPC and Decoded (G5), by body.
+    decoded: Option<Entity<decoded::DecodedView>>,
 }
 
 impl BodyPane {
@@ -346,6 +409,7 @@ impl BodyPane {
             source: None,
             shown: None,
             preparing: None,
+            decoded: None,
         }
     }
 
@@ -397,6 +461,39 @@ impl BodyPane {
             Shown::Tree(t) => Some(t),
             _ => None,
         }
+    }
+
+    pub fn image(&self) -> Option<&Entity<image::ImageView>> {
+        match self.shown.as_ref()? {
+            Shown::Image(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn font(&self) -> Option<&Entity<font::FontView>> {
+        match self.shown.as_ref()? {
+            Shown::Font(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn native(&self) -> Option<&Entity<native::NativeView>> {
+        match self.shown.as_ref()? {
+            Shown::Native(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn html(&self) -> Option<&Entity<html::HtmlPreview>> {
+        match self.shown.as_ref()? {
+            Shown::Html(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// The gRPC or Decoded viewer showing, if one is.
+    pub fn decoded(&self) -> Option<&Entity<decoded::DecodedView>> {
+        self.decoded.as_ref()
     }
 
     pub fn hex(&self) -> Option<&Entity<HexView>> {
@@ -459,6 +556,17 @@ impl BodyPane {
                     "index": index,
                 }),
             ),
+            Some(Shown::Image(v)) => ("image", v.read(cx).describe()),
+            Some(Shown::Font(v)) => ("font", v.read(cx).describe(cx)),
+            Some(Shown::Native(v)) => ("native", v.read(cx).describe()),
+            Some(Shown::Html(v)) => (
+                "html-preview",
+                serde_json::json!({ "chars": v.read(cx).document().map(|d| d.len()) }),
+            ),
+        };
+        let (shown, detail) = match (&self.decoded, viewer.def().source) {
+            (Some(d), Source::Decoded) => ("decoded", d.read(cx).describe(cx)),
+            _ => (shown, detail),
         };
         serde_json::json!({
             "kind": kind,
@@ -480,6 +588,9 @@ impl BodyPane {
     pub fn menu(&self, selected: Option<String>, cx: &App) -> Menu {
         let bytes = self.form_bytes(cx);
         let body = self.body_ref(bytes.as_deref().map(|b| b.as_slice()));
+        if let Some(Shown::Image(v)) = &self.shown {
+            return v.read(cx).menu();
+        }
         match self.surface() {
             Some(surface) => menus::code(selected, surface.text(cx), Menu::new(), body.as_ref()),
             None => menus::fallback(selected, body.as_ref()),
@@ -536,6 +647,11 @@ impl BodyPane {
             self.preparing = None;
             return;
         }
+        if let Some(shown) = self.media(viewer, &bytes, input, body_ref.clone(), window, cx) {
+            self.shown = Some(shown);
+            self.preparing = None;
+            return;
+        }
         let content_type = input.content_type().map(str::to_owned);
         let task = cx.background_spawn(async move { prepare(viewer, &bytes, content_type.as_deref()) });
         let size = body.bytes.len();
@@ -551,6 +667,80 @@ impl BodyPane {
                 cx.notify();
             });
         }));
+    }
+
+    /// A media viewer over the loaded bytes (G5), for the viewers that
+    /// aren't text.
+    fn media(
+        &self,
+        viewer: ViewerId,
+        bytes: &Arc<Vec<u8>>,
+        input: &BodyInput,
+        body: Option<BodyRef>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Shown> {
+        let mime = input.mime();
+        let size = input.info.size;
+        let native = |kind: native::Kind, cx: &mut Context<Self>| {
+            let (id, bytes, mime) = (self.id("native"), bytes.clone(), mime.clone());
+            Shown::Native(cx.new(|cx| native::NativeView::new(id, kind, bytes, mime, size, body.clone(), cx)))
+        };
+        Some(match viewer {
+            ViewerId::Image => Shown::Image(cx.new(|cx| {
+                image::ImageView::new(
+                    self.id("image"),
+                    image::ImageInput {
+                        bytes: bytes.clone(),
+                        mime: mime.clone(),
+                        size,
+                        body: body.clone(),
+                    },
+                    false,
+                    cx,
+                )
+            })),
+            ViewerId::Font => {
+                let id = self.id("font");
+                Shown::Font(cx.new(|cx| font::FontView::new(id, bytes.clone(), mime.clone(), size, window, cx)))
+            }
+            ViewerId::Pdf => native(native::Kind::Pdf, cx),
+            ViewerId::Video => native(native::Kind::Video, cx),
+            ViewerId::Audio => native(native::Kind::Audio, cx),
+            ViewerId::HtmlPreview => {
+                let html: SharedString = String::from_utf8_lossy(bytes).into_owned().into();
+                let file_name = suggested_file_name(&input.url, &mime, input.part);
+                Shown::Html(cx.new(|cx| html::HtmlPreview::new(self.id("preview"), html, file_name, cx)))
+            }
+            _ => return None,
+        })
+    }
+
+    /// The gRPC or Decoded viewer for this body, made once per body.
+    fn decoded_view(
+        &mut self,
+        input: &BodyInput,
+        kind: ContentKind,
+        cx: &mut Context<Self>,
+    ) -> Entity<decoded::DecodedView> {
+        let key = keys::BodyKey {
+            flow: input.key,
+            part: input.part,
+        };
+        let view = match &self.decoded {
+            Some(v) if v.read(cx).key() == key => v.clone(),
+            _ => {
+                let body = self.body_ref(Some(b"x"));
+                let (id, url) = (self.id("decoded"), input.url.clone());
+                let grpc = kind == ContentKind::Grpc;
+                let v = cx.new(|cx| decoded::DecodedView::new(id, key, url, grpc, body, cx));
+                self.decoded = Some(v.clone());
+                v
+            }
+        };
+        let finished = input.finished;
+        view.update(cx, |v, cx| v.set_finished(finished, cx));
+        view
     }
 
     fn code_menu(&self, bytes: Option<&[u8]>) -> view::CodeMenu {
@@ -722,18 +912,10 @@ impl BodyPane {
             PartBody::None
         } else if short {
             PartBody::Inline(String::from_utf8_lossy(body).into_owned().into())
+        } else if let Some(media) = self.part_media(&id, viewer, body, &sniffed.mime, window, cx) {
+            media
         } else if viewer == ViewerId::Hex || viewer.def().source != Source::Bytes {
-            if viewer.def().source == Source::Bytes {
-                PartBody::Hex(hex_view(self.part, Arc::new(body.to_vec()), None, cx))
-            } else {
-                PartBody::Message(
-                    format!(
-                        "{} preview: G5 adds media viewers. Copy or save the part from its menu.",
-                        viewer.label()
-                    )
-                    .into(),
-                )
-            }
+            PartBody::Hex(hex_view(self.part, Arc::new(body.to_vec()), None, cx))
         } else {
             match prepare(viewer, body, part.content_type.as_deref()) {
                 Prepared::Text { text, .. } | Prepared::Script { text, .. } | Prepared::Form { text, .. } => {
@@ -765,6 +947,46 @@ impl BodyPane {
             body: body_view,
             part,
         }
+    }
+
+    /// A media part's viewer: images and fonts in the card, PDF, video and
+    /// audio as native views of a fixed height.
+    fn part_media(
+        &self,
+        id: &str,
+        viewer: ViewerId,
+        body: &[u8],
+        mime: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<PartBody> {
+        let bytes = Arc::new(body.to_vec());
+        let (mime, size) = (mime.to_owned(), body.len() as u64);
+        let id = format!("{id}-{}", viewer.id());
+        let native = |kind, cx: &mut Context<Self>| {
+            let v = cx.new(|cx| native::NativeView::new(id.clone(), kind, bytes.clone(), mime.clone(), size, None, cx));
+            PartBody::Media(v.into(), Some(NATIVE_PART_HEIGHT))
+        };
+        Some(match viewer {
+            ViewerId::Image => {
+                let input = image::ImageInput {
+                    bytes: bytes.clone(),
+                    mime: mime.clone(),
+                    size,
+                    body: None,
+                };
+                let v = cx.new(|cx| image::ImageView::new(id.clone(), input, true, cx));
+                PartBody::Media(v.into(), None)
+            }
+            ViewerId::Font => {
+                let v = cx.new(|cx| font::FontView::new(id.clone(), bytes.clone(), mime.clone(), size, window, cx));
+                PartBody::Media(v.into(), Some(224.0))
+            }
+            ViewerId::Pdf => native(native::Kind::Pdf, cx),
+            ViewerId::Video => native(native::Kind::Video, cx),
+            ViewerId::Audio => native(native::Kind::Audio, cx),
+            _ => return None,
+        })
     }
 
     fn graphql(&self, ops: Rc<Vec<Operation>>, index: usize, window: &mut Window, cx: &mut Context<Self>) -> Shown {
@@ -913,6 +1135,28 @@ fn hex_view(part: BodyPart, bytes: Arc<Vec<u8>>, body: Option<BodyRef>, cx: &mut
             menus::hex(&menu_bytes, req.row, req.offset, req.selection, body.as_ref()).show(req.position, window, cx)
         })
     })
+}
+
+/// A body the app can't show: why, and "Open externally" (G5).
+fn open_elsewhere(id: &str, text: impl Into<SharedString>, body: Option<BodyRef>, t: &Tokens) -> AnyElement {
+    div()
+        .id("body-open-elsewhere")
+        .size_full()
+        .p(px(16.))
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(10.))
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(t.muted_foreground.hsla())
+                .child(text.into()),
+        )
+        .children(body.map(|b| image::open_button(id, b)))
+        .test_support()
+        .into_any_element()
 }
 
 fn centered(text: impl Into<SharedString>, t: &Tokens) -> AnyElement {
@@ -1069,6 +1313,10 @@ impl BodyPane {
         };
         match shown {
             Shown::Message(text) => centered(text.clone(), t),
+            Shown::Image(v) => v.clone().into_any_element(),
+            Shown::Font(v) => v.clone().into_any_element(),
+            Shown::Native(v) => v.clone().into_any_element(),
+            Shown::Html(v) => v.clone().into_any_element(),
             Shown::Tree(tree) => tree.clone().into_any_element(),
             Shown::Hex(hex) => hex.clone().into_any_element(),
             Shown::Code {
@@ -1486,14 +1734,12 @@ impl BodyPane {
             ),
             PartBody::Text(surface) => Some(self.part_box(surface.element(), t)),
             PartBody::Hex(hex) => Some(self.part_box(hex.clone().into_any_element(), t)),
-            PartBody::Message(m) => Some(
+            PartBody::Media(view, height) => Some(
                 div()
                     .border_t_1()
                     .border_color(t.border.hsla())
-                    .p(px(8.))
-                    .text_size(px(11.))
-                    .text_color(t.muted_foreground.hsla())
-                    .child(m.clone())
+                    .when_some(*height, |d, h| d.h(px(h)))
+                    .child(view.clone())
                     .into_any_element(),
             ),
         };
@@ -1639,7 +1885,7 @@ impl Render for BodyPane {
                 &t,
             ));
         }
-        let (load, capped) = if def.source == Source::Bytes {
+        let (load, capped) = if def.source != Source::Decoded {
             self.load(&input, cx)
         } else {
             (Load::Loading, false)
@@ -1754,17 +2000,14 @@ impl Render for BodyPane {
                     .into_any_element(),
             );
         }
+        if def.source != Source::Decoded {
+            self.decoded = None;
+        }
         let content = match (def.source, load) {
-            (Source::Url | Source::Decoded, _) => {
+            (Source::Decoded, _) => {
                 self.source = None;
                 self.shown = None;
-                centered(
-                    format!(
-                        "The {} viewer arrives in G5. Hex shows the bytes; Save… writes the file.",
-                        viewer.label()
-                    ),
-                    &t,
-                )
+                self.decoded_view(&input, kind, cx).into_any_element()
             }
             (_, Load::Loading) => centered("Loading…", &t),
             (_, Load::Failed(err)) => centered(format!("Couldn't load body: {err}"), &t),
