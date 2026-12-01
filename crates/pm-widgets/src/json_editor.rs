@@ -13,6 +13,7 @@
 //! its entries dispatch this module's actions, which the focused editor
 //! handles on its selected row.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -97,6 +98,8 @@ pub struct JsonEditor {
     /// The inline edit's error, with the text it was about.
     input_error: Option<(SharedString, String)>,
     on_menu: Option<OnMenu>,
+    /// Rows (by id) whose array a rewrite sets as a whole (G9's badge).
+    replaced: HashSet<Id>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -145,6 +148,7 @@ impl JsonEditor {
             input_for: None,
             input_error: None,
             on_menu: None,
+            replaced: HashSet::new(),
             _subscriptions: vec![subscription],
         }
     }
@@ -152,6 +156,19 @@ impl JsonEditor {
     pub fn on_menu(mut self, f: impl Fn(MenuRequest, &mut Window, &mut App) + 'static) -> Self {
         self.on_menu = Some(Rc::new(f));
         self
+    }
+
+    /// Badges the rows (by id) whose arrays a rewrite sets as a whole
+    /// (`JsonEditor.tsx`'s `replaced`).
+    pub fn set_replaced(&mut self, ids: HashSet<Id>, cx: &mut Context<Self>) {
+        if ids != self.replaced {
+            self.replaced = ids;
+            cx.notify();
+        }
+    }
+
+    pub fn replaced(&self) -> &HashSet<Id> {
+        &self.replaced
     }
 
     pub fn model(&self) -> &JsonEditorModel {
@@ -450,6 +467,22 @@ impl JsonEditor {
             .child(caret)
             .children(label)
             .child(value)
+            .when(self.replaced.contains(&row.id), |d| {
+                d.child(
+                    div()
+                        .id(("json-edit-replaced", ix))
+                        .flex_none()
+                        .ml(px(4.))
+                        .px(px(4.))
+                        .rounded(px(2.))
+                        .bg(t.diff_change_bg.hsla())
+                        .text_size(px(10.))
+                        .text_color(t.diff_change.hsla())
+                        .role(Role::Status)
+                        .aria_label("Replaced as a whole")
+                        .child("replaced as a whole"),
+                )
+            })
             .when(row.removed > 0, |d| {
                 d.child(
                     div()

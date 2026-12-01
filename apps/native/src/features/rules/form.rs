@@ -103,6 +103,8 @@ pub struct RuleForm {
     scripts: Vec<keys::ScriptChoice>,
     mocks: Vec<pm_model::MockSource>,
     scroll: ScrollHandle,
+    /// Only the MatcherBuilder (G9's Rewrite dialog, under Advanced…).
+    matcher_only: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -134,10 +136,18 @@ impl RuleForm {
             scripts: Vec::new(),
             mocks: Vec::new(),
             scroll: ScrollHandle::new(),
+            matcher_only: false,
             _subscriptions: subscriptions,
         };
         form.schedule_validation(cx);
         form
+    }
+
+    /// Shows only the MatcherBuilder (the Rewrite dialog's Advanced…): the
+    /// owner observes the form and reads [`RuleForm::rule`]'s matcher.
+    pub fn matcher_only(mut self) -> Self {
+        self.matcher_only = true;
+        self
     }
 
     pub fn rule(&self) -> &Rule {
@@ -1692,6 +1702,16 @@ impl Render for RuleForm {
             self.mocks = m.clone();
         }
 
+        if self.matcher_only {
+            let matcher = self.matcher(window, cx);
+            return div()
+                .id("rule-form")
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(&self.scroll)
+                .p(px(8.))
+                .child(matcher);
+        }
         let live = self.live();
         let name = self.line("name", "Rule name", "Rule name", window, cx);
         let mut header = div()
@@ -1722,6 +1742,28 @@ impl Render for RuleForm {
         }
         if self.is_unsaved() {
             header = header.child(muted("Unsaved", &t));
+        }
+        // G9: a rule with visual rewrites reopens in the Rewrite window.
+        if crate::features::rewrite::offers_edit_visually(&self.rule) {
+            let id: SharedString = self.rule.id.clone().into();
+            header = header.child(
+                div().ml_auto().child(
+                    control(Button::new("edit-visually").outline())
+                        .tooltip("Edit this rule's rewrites on a flow it matches")
+                        .accessibility_label("Edit visually")
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(4.))
+                                .child(pm_widgets::icon(IconName::PencilLine, t.foreground.hsla(), 14.))
+                                .child("Edit visually"),
+                        )
+                        .on_click(move |_, window, cx| {
+                            window.dispatch_action(Box::new(crate::features::rewrite::EditVisually { id: id.clone() }), cx)
+                        }),
+                ),
+            );
         }
 
         let matcher = self.matcher(window, cx);
