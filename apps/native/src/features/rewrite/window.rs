@@ -90,7 +90,7 @@ pub(super) fn open_now(store: StoreId, flow: FlowId, rule: Option<Rule>, cx: &mu
         ..Default::default()
     };
     let opened = cx.open_window(options, |window, cx| {
-        let view = cx.new(|cx| RewriteWindow::new(cx));
+        let view = cx.new(RewriteWindow::new);
         RewriteWindow::register(window.window_handle(), &view, cx);
         view.update(cx, |w, cx| w.start(store, flow, rule, window, cx));
         let focus = view.read(cx).focus.clone();
