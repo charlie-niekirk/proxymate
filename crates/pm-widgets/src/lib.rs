@@ -8,6 +8,7 @@
 mod assets;
 pub mod code_editor;
 pub mod code_view;
+pub mod completions;
 pub mod flow_grid;
 pub mod hex_view;
 pub mod json_editor;

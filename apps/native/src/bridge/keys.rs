@@ -611,3 +611,80 @@ pub fn proxy_moved(cx: &mut App) {
     i.access.update(cx, |c, cx| c.invalidate(|_, _| true, cx));
     i.system_proxy.update(cx, |c, cx| c.invalidate(|_, _| true, cx));
 }
+
+// ---- Scripts (G10) ----
+
+/// `flowViewsKey`: what the enabled view scripts made of one body. The
+/// version (`pm_view::scripts::views_version`, hashed) changes whenever a
+/// view script is saved, turned on or off, so its results are read again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ViewsKey {
+    pub flow: FlowKey,
+    pub part: BodyPart,
+    pub version: u64,
+}
+
+/// `scriptConsoleKey`: the console's entries as of a sequence number (the
+/// push's newest), oldest first.
+pub type ConsoleCache = Resource<u64, Arc<Vec<pm_model::ConsoleEntry>>>;
+pub type ViewsCache = Resource<ViewsKey, Arc<Vec<pm_model::ViewResult>>>;
+
+/// The console shows at most this many of the newest entries.
+pub const CONSOLE_LIMIT: u32 = 500;
+
+#[derive(Clone)]
+pub struct ScriptCaches {
+    pub console: Entity<ConsoleCache>,
+    pub views: Entity<ViewsCache>,
+}
+
+impl Global for ScriptCaches {}
+
+/// The Scripts window's and the Body tab's script caches, made on first
+/// use. View scripts are async in the engine: the fetcher (on the
+/// background executor) blocks on the bridge's runtime, or a test's.
+pub fn script_caches(cx: &mut App) -> ScriptCaches {
+    if let Some(caches) = cx.try_global::<ScriptCaches>() {
+        return caches.clone();
+    }
+    let engine = settings_engine(cx);
+    let runtime = Bridge::try_runtime(cx);
+    let console = engine.clone().map(|engine| {
+        Arc::new(move |_: &u64| Ok(Arc::new(engine.script_console(None, CONSOLE_LIMIT))))
+            as Fetcher<u64, Arc<Vec<pm_model::ConsoleEntry>>>
+    });
+    let views = engine.zip(runtime).map(|(engine, runtime)| {
+        Arc::new(move |k: &ViewsKey| {
+            runtime
+                .block_on(engine.run_view_scripts(k.flow.store, k.flow.id, k.part))
+                .map(Arc::new)
+                .map_err(|e| e.to_string())
+        }) as Fetcher<ViewsKey, Arc<Vec<pm_model::ViewResult>>>
+    });
+    let caches = ScriptCaches {
+        console: cx.new(|_| Resource::new(console)),
+        views: cx.new(|_| Resource::new(views)),
+    };
+    cx.set_global(caches.clone());
+    caches
+}
+
+/// The scripts changed: the rule form's list is stale (view results key
+/// on the version, so they need nothing).
+pub fn scripts_changed(cx: &mut App) {
+    let c = rules_caches(cx);
+    c.scripts.update(cx, |c, cx| c.invalidate(|_, _| true, cx));
+}
+
+/// The version of a script list's enabled view scripts, as a key part
+/// (`None`: no view script runs).
+pub fn views_version(scripts: &[pm_model::Script]) -> Option<u64> {
+    use std::hash::{Hash as _, Hasher as _};
+    let version = pm_view::scripts::views_version(scripts);
+    if version.is_empty() {
+        return None;
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    version.hash(&mut h);
+    Some(h.finish())
+}

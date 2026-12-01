@@ -70,6 +70,12 @@ impl Engine {
         TEMPLATES
     }
 
+    /// `proxymate.d.ts`, the script API (Copy type definitions), without an
+    /// engine.
+    pub fn script_types() -> &'static str {
+        super::TYPE_DEFINITIONS
+    }
+
     /// A template by id.
     pub fn script_template(id: &str) -> Option<&'static ScriptTemplate> {
         TEMPLATES.iter().find(|t| t.id == id)

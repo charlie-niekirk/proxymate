@@ -23,6 +23,7 @@ pub mod integration;
 pub mod navigate;
 pub mod replay;
 pub mod rules;
+pub mod scripts;
 pub mod settings;
 pub mod workflow;
 
@@ -38,6 +39,7 @@ pub fn register(cx: &mut App) {
     integration::register(cx);
     navigate::register(cx);
     rules::register(cx);
+    scripts::register(cx);
     settings::register(cx);
     breakpoints::register(cx);
     compose::register(cx);

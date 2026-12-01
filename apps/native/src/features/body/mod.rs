@@ -22,6 +22,7 @@ pub mod html;
 pub mod image;
 pub mod menus;
 pub mod native;
+pub mod script_view;
 mod view;
 
 use std::collections::HashMap;
@@ -87,6 +88,22 @@ pub struct ChooseViewer {
     pub viewer: ViewerId,
 }
 
+/// A built-in viewer picked while script views were offered: the choice
+/// sticks per kind, and script views stop being shown first (G10).
+#[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
+#[action(namespace = proxymate, no_json)]
+pub struct ChooseBuiltinViewer {
+    pub kind: ContentKind,
+    pub viewer: ViewerId,
+}
+
+/// A script view from the dropdown's "Scripts" group (`script:<id>:<n>`).
+#[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
+#[action(namespace = proxymate, no_json)]
+pub struct PickScriptView {
+    pub value: SharedString,
+}
+
 /// Saves a body to a temporary file and opens it with the system's app
 /// for it (media the app can't show, AVIF).
 #[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
@@ -118,6 +135,24 @@ pub struct Choices {
 
 impl Global for Choices {}
 
+/// The script view picked (`pickedScriptView`) and whether the user chose
+/// a built-in viewer over script views (`scriptViewsOff`), for the session.
+#[derive(Default, Clone, Debug, PartialEq)]
+pub struct ScriptViewChoice {
+    pub picked: Option<String>,
+    pub off: bool,
+}
+
+impl Global for ScriptViewChoice {}
+
+/// Picks a script view (`Some`), or the built-in viewers (`None`).
+pub fn pick_script_view(value: Option<String>, cx: &mut App) {
+    let choice = cx.default_global::<ScriptViewChoice>();
+    choice.off = value.is_none();
+    choice.picked = value;
+    cx.refresh_windows();
+}
+
 pub fn choice(kind: ContentKind, cx: &App) -> Option<ViewerId> {
     cx.try_global::<Choices>().and_then(|c| c.by_kind.get(&kind).copied())
 }
@@ -133,6 +168,11 @@ pub fn register(cx: &mut App) {
     code_editor::init(cx);
     cx.default_global::<Choices>();
     cx.on_action(|a: &ChooseViewer, cx| choose(a.kind, a.viewer, cx));
+    cx.on_action(|a: &ChooseBuiltinViewer, cx| {
+        pick_script_view(None, cx);
+        choose(a.kind, a.viewer, cx);
+    });
+    cx.on_action(|a: &PickScriptView, cx| pick_script_view(Some(a.value.to_string()), cx));
     cx.on_action(|a: &CopyBody, cx| copy_body(a.flow, a.part, a.base64, cx));
     cx.on_action(|a: &SaveBody, cx| save_body(a.flow, a.part, a.file_name.to_string(), cx));
     cx.on_action(|a: &OpenExternally, cx| open_externally(a.flow, a.part, a.file_name.to_string(), cx));
@@ -393,6 +433,27 @@ pub struct BodyPane {
     preparing: Option<Task<()>>,
     /// gRPC and Decoded (G5), by body.
     decoded: Option<Entity<decoded::DecodedView>>,
+    /// The script view shown (G10), by what it was made from.
+    script_view: Option<(ScriptViewSource, Entity<script_view::ScriptViewBody>)>,
+}
+
+/// What a shown script view was made from: the body, the views' version
+/// and the option picked.
+#[derive(Clone, Debug, PartialEq)]
+struct ScriptViewSource {
+    key: FlowKey,
+    part: BodyPart,
+    version: u64,
+    value: String,
+}
+
+/// The view scripts' output for the body shown (G10).
+#[derive(Default)]
+struct ScriptViews {
+    options: Vec<pm_view::scripts::ScriptViewOption>,
+    failures: Vec<pm_view::scripts::ScriptFailure>,
+    chosen: Option<pm_view::scripts::ScriptViewOption>,
+    version: u64,
 }
 
 impl BodyPane {
@@ -400,6 +461,10 @@ impl BodyPane {
         let caches = keys::caches(cx);
         cx.observe(&caches.decoded, |_, _, cx| cx.notify()).detach();
         cx.observe_global::<Choices>(|_, cx| cx.notify()).detach();
+        let scripts = crate::bridge::scripts(cx);
+        cx.observe(&scripts, |_, _, cx| cx.notify()).detach();
+        let script_caches = keys::script_caches(cx);
+        cx.observe(&script_caches.views, |_, _, cx| cx.notify()).detach();
         BodyPane {
             part,
             caches,
@@ -410,7 +475,71 @@ impl BodyPane {
             shown: None,
             preparing: None,
             decoded: None,
+            script_view: None,
         }
+    }
+
+    /// The view scripts' output for this body, once it is finished and some
+    /// view script is on (`flowViews`).
+    fn script_views(&self, input: &BodyInput, cx: &mut Context<Self>) -> ScriptViews {
+        if !input.finished {
+            return ScriptViews::default();
+        }
+        let scripts = crate::bridge::scripts(cx);
+        let Some(version) = scripts.read(cx).value.as_deref().and_then(keys::views_version) else {
+            return ScriptViews::default();
+        };
+        let key = keys::ViewsKey {
+            flow: input.key,
+            part: input.part,
+            version,
+        };
+        let caches = keys::script_caches(cx);
+        let results = caches.views.update(cx, |c, cx| c.get(&key, cx));
+        let Some(results) = results.ready() else {
+            return ScriptViews::default();
+        };
+        let options = pm_view::scripts::script_view_options(results);
+        let choice = cx.try_global::<ScriptViewChoice>().cloned().unwrap_or_default();
+        let chosen = pm_view::scripts::choose_view(&options, choice.picked.as_deref(), choice.off).cloned();
+        ScriptViews {
+            failures: pm_view::scripts::script_errors(results),
+            options,
+            chosen,
+            version,
+        }
+    }
+
+    /// The script view shown, if one is (the dev remote, tests).
+    pub fn script_view(&self) -> Option<&Entity<script_view::ScriptViewBody>> {
+        self.script_view.as_ref().map(|(_, v)| v)
+    }
+
+    fn ensure_script_view(
+        &mut self,
+        input: &BodyInput,
+        views: &ScriptViews,
+        option: &pm_view::scripts::ScriptViewOption,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<script_view::ScriptViewBody> {
+        let source = ScriptViewSource {
+            key: input.key,
+            part: input.part,
+            version: views.version,
+            value: option.value.clone(),
+        };
+        if let Some((s, v)) = &self.script_view
+            && *s == source
+        {
+            return v.clone();
+        }
+        let body = self.body_ref(Some(b"x"));
+        let id = self.id("script-view");
+        let view = option.view.clone();
+        let entity = cx.new(|cx| script_view::ScriptViewBody::new(id, view, body, window, cx));
+        self.script_view = Some((source, entity.clone()));
+        entity
     }
 
     /// The body to show; a new flow starts with the 20 MB cap and no
@@ -510,6 +639,23 @@ impl BodyPane {
 
     /// What the pane shows, as JSON (the dev remote's `body`).
     pub fn describe(&self, cx: &App) -> serde_json::Value {
+        let mut out = self.describe_builtin(cx);
+        if let (Some((source, view)), serde_json::Value::Object(map)) = (&self.script_view, &mut out) {
+            let v = view.read(cx);
+            map.insert(
+                "scriptView".into(),
+                serde_json::json!({
+                    "value": source.value,
+                    "title": v.view().title,
+                    "shows": v.describe(),
+                    "text": v.text(cx).map(|t| t.to_string()),
+                }),
+            );
+        }
+        out
+    }
+
+    fn describe_builtin(&self, cx: &App) -> serde_json::Value {
         let Some(input) = &self.input else {
             return serde_json::Value::Null;
         };
@@ -1206,6 +1352,7 @@ fn bar(t: &Tokens) -> gpui_kit::Div {
 }
 
 impl BodyPane {
+    #[allow(clippy::too_many_arguments)]
     fn render_bar(
         &self,
         kind: ContentKind,
@@ -1213,23 +1360,28 @@ impl BodyPane {
         input: &BodyInput,
         bytes: Option<&[u8]>,
         mono: SharedString,
+        scripts: &ScriptViews,
         t: &Tokens,
     ) -> AnyElement {
         let part = self.part;
         let options: Vec<ViewerId> = viewers_for(kind).to_vec();
+        let script_options: Vec<(SharedString, SharedString)> = scripts
+            .options
+            .iter()
+            .map(|o| (o.value.clone().into(), o.label.clone().into()))
+            .collect();
+        let chosen: Option<SharedString> = scripts.chosen.as_ref().map(|o| o.value.clone().into());
+        let picker_label = scripts.chosen.as_ref().map_or_else(|| viewer.label().to_owned(), |o| o.label.clone());
         let picker = Button::new(match part {
             BodyPart::Request => "request-viewer-select",
             BodyPart::Response => "response-viewer-select",
         })
         .outline()
         .xsmall()
-        .label(SharedString::from(format!("{} ▾", viewer.label())))
+        .label(SharedString::from(format!("{picker_label} ▾")))
         .tooltip("Viewer")
         .on_click(move |e: &ClickEvent, window, cx| {
-            let menu = options.iter().fold(Menu::new(), |m, v| {
-                m.check(v.label(), *v == viewer, ChooseViewer { kind, viewer: *v })
-            });
-            menu.show(e.position(), window, cx);
+            viewer_menu(kind, viewer, &options, &script_options, chosen.as_ref()).show(e.position(), window, cx);
         });
         let flow = input.flow();
         let can_copy = bytes.is_some_and(|b| !b.is_empty());
@@ -1243,11 +1395,10 @@ impl BodyPane {
                     .truncate()
                     .font_family(mono)
                     .text_color(t.muted_foreground.hsla())
-                    .child(SharedString::from(format!(
-                        "{} · {}",
-                        input.mime(),
-                        format_size(input.info.size)
-                    ))),
+                    .child(SharedString::from(match &scripts.chosen {
+                        Some(o) => format!("{} · {}", o.script_name, pm_view::scripts::view_mime(&o.view)),
+                        None => format!("{} · {}", input.mime(), format_size(input.info.size)),
+                    })),
             )
             .child(
                 Button::new(match part {
@@ -2003,7 +2154,46 @@ impl Render for BodyPane {
         if def.source != Source::Decoded {
             self.decoded = None;
         }
+        let scripts = self.script_views(&input, cx);
+        for f in &scripts.failures {
+            let id: SharedString = f.script_id.clone().into();
+            notes.push(
+                note("script-view-error", true, &t)
+                    .child(div().flex_1().min_w_0().truncate().child(pm_view::scripts::failure_text(f)))
+                    .child(
+                        Button::new(SharedString::from(format!("script-view-open-{}", f.script_id)))
+                            .outline()
+                            .xsmall()
+                            .label("Open script")
+                            .on_click(move |_, window, cx| {
+                                window.dispatch_action(
+                                    Box::new(crate::features::scripts::OpenScript { id: id.clone() }),
+                                    cx,
+                                )
+                            }),
+                    )
+                    .test_support()
+                    .into_any_element(),
+            );
+        }
+        if scripts.chosen.as_ref().is_some_and(|o| o.view.truncated) {
+            notes.push(
+                note("script-view-cut", true, &t)
+                    .child(pm_view::scripts::VIEW_CUT)
+                    .test_support()
+                    .into_any_element(),
+            );
+        }
+        let chosen = scripts.chosen.clone();
+        if chosen.is_none() {
+            self.script_view = None;
+        }
         let content = match (def.source, load) {
+            _ if chosen.is_some() => {
+                let option = chosen.as_ref().expect("chosen");
+                self.ensure_script_view(&input, &scripts, option, window, cx)
+                    .into_any_element()
+            }
             (Source::Decoded, _) => {
                 self.source = None;
                 self.shown = None;
@@ -2032,6 +2222,7 @@ impl Render for BodyPane {
                     &input,
                     bytes.as_deref().map(|b| b.as_slice()),
                     mono.clone(),
+                    &scripts,
                     &t,
                 ))
                 .children(notes)
@@ -2052,4 +2243,43 @@ impl Render for BodyPane {
                 .into_any_element(),
         )
     }
+}
+
+/// The viewer dropdown: the built-in viewers for the kind, then the view
+/// scripts' views under "Scripts" (`BodyViewer.tsx`'s `SelectGroup`).
+pub fn viewer_menu(
+    kind: ContentKind,
+    viewer: ViewerId,
+    options: &[ViewerId],
+    scripts: &[(SharedString, SharedString)],
+    chosen: Option<&SharedString>,
+) -> Menu {
+    let builtin_on = chosen.is_none();
+    let menu = options.iter().fold(Menu::new(), |m, v| {
+        if scripts.is_empty() {
+            m.check(v.label(), *v == viewer, ChooseViewer { kind, viewer: *v })
+        } else {
+            m.check(
+                v.label(),
+                builtin_on && *v == viewer,
+                ChooseBuiltinViewer { kind, viewer: *v },
+            )
+        }
+    });
+    if scripts.is_empty() {
+        return menu;
+    }
+    let menu = menu.separator().disabled(
+        "Scripts",
+        PickScriptView {
+            value: SharedString::default(),
+        },
+    );
+    scripts.iter().fold(menu, |m, (value, label)| {
+        m.check(
+            label.clone(),
+            chosen == Some(value),
+            PickScriptView { value: value.clone() },
+        )
+    })
 }

@@ -1201,9 +1201,37 @@ impl RuleForm {
                 }
                 rows.push(field_row("Block with", row, &t));
             }
-            Action::Script { .. } => {
+            Action::Script { script_id } => {
                 let picker = self.picker(&k("script"), "Script", 240., cx);
-                rows.push(field_row("Script", vec![picker], &t));
+                // G10: Edit… opens the chosen script, Scripts… the window.
+                let current = self
+                    .scripts_cached()
+                    .iter()
+                    .any(|s| &s.id == script_id)
+                    .then(|| SharedString::from(script_id.clone()));
+                let open = Button::new(SharedString::from(format!("action-{i}-open-script")))
+                    .ghost()
+                    .xsmall()
+                    .label(if current.is_some() { "Edit…" } else { "Scripts…" })
+                    .tooltip(if current.is_some() {
+                        "Open the script"
+                    } else {
+                        "Open the Scripts window"
+                    })
+                    .accessibility_label(if current.is_some() {
+                        "Open the script"
+                    } else {
+                        "Open the Scripts window"
+                    })
+                    .on_click(move |_, window, cx| match &current {
+                        Some(id) => window.dispatch_action(
+                            Box::new(crate::features::scripts::OpenScript { id: id.clone() }),
+                            cx,
+                        ),
+                        None => window.dispatch_action(Box::new(crate::features::scripts::OpenScripts), cx),
+                    })
+                    .into_any_element();
+                rows.push(field_row("Script", vec![picker, open], &t));
             }
             Action::WsMessage { op, .. } => {
                 let dir = self.picker(&k("direction"), "Messages", 140., cx);

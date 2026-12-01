@@ -342,7 +342,7 @@ impl Inspector {
     /// tests): `url`, `kv:<table>[:<row>]` (`request-headers`,
     /// `query-params`, `response-headers`, `response-trailers`,
     /// `tls-connection`, `cert-<n>`), `rule:<n>`, `cert:<n>`,
-    /// `timing[:<row>]`, `failure`, `raw:request|response`, and the stream
+    /// `script-issue:<n>`, `timing[:<row>]`, `failure`, `raw:request|response`, and the stream
     /// panel's `stream:<row>` and `payload`.
     pub fn menu_for(&self, name: &str, selected: Option<String>, cx: &App) -> Option<Menu> {
         if name == "payload" || name.starts_with("stream:") {
@@ -363,6 +363,10 @@ impl Inspector {
             "rule" => {
                 let rule = detail?.rules.applied.get(arg?.parse::<usize>().ok()?)?;
                 Some(menus::rule_badge(rule))
+            }
+            "script-issue" => {
+                let issue = detail?.rules.scripts.get(arg?.parse::<usize>().ok()?)?;
+                Some(crate::features::scripts::menus::issue(issue))
             }
             "cert" => {
                 let chain = &detail?.tls.as_ref()?.chain;

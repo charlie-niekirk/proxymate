@@ -7697,7 +7697,9 @@ dependencies = [
 name = "pm-widgets"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
  "gpui-kit",
+ "lsp-types",
  "pm-model",
  "pm-theme",
  "pm-view",

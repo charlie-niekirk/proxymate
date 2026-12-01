@@ -17,13 +17,15 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::base::input::{EditorState, Position, TextDecoration, TextDecorationCollection};
+use gpui_kit::base::input::{EditorState, InputEvent, Position, TextDecoration, TextDecorationCollection};
 use gpui_kit::component::input::Editor;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Context, ElementId, Entity, FocusHandle, Focusable, HighlightStyle, KeyBinding, MouseButton, MouseDownEvent,
-    Pixels, Point, Role, SharedString, Window, div, px,
+    Pixels, Point, Role, SharedString, Subscription, Window, div, px,
 };
+
+use crate::completions::Completer;
 use pm_theme::kit::TokensExt as _;
 use pm_view::body::search::{self, Search};
 
@@ -83,6 +85,7 @@ pub struct CodeEditor {
     matches: Vec<Range<usize>>,
     current: Option<usize>,
     on_menu: Option<OnMenu>,
+    completer: Option<(Rc<Completer>, Subscription)>,
 }
 
 impl CodeEditor {
@@ -118,7 +121,39 @@ impl CodeEditor {
             matches: Vec::new(),
             current: None,
             on_menu: None,
+            completer: None,
         }
+    }
+
+    /// Completes as the user types (and on ⌃Space). A snippet that went in
+    /// gets its cursor placed after the edit, as CodeMirror's would.
+    pub fn set_completer(&mut self, completer: Rc<Completer>, window: &mut Window, cx: &mut Context<Self>) {
+        let provider: Rc<dyn gpui_kit::base::input::CompletionProvider> = completer.clone();
+        self.state.update(cx, |s, _| s.lsp_mut().completion_provider = Some(provider));
+        let held = completer.clone();
+        let sub = cx.subscribe_in(&self.state, window, move |_, state, e: &InputEvent, window, cx| {
+            if !matches!(e, InputEvent::Change) || !held.has_snippets() {
+                return;
+            }
+            let (value, cursor) = {
+                let s = state.read(cx);
+                (s.value(), s.cursor())
+            };
+            let Some(before) = value.get(..cursor) else { return };
+            // A snippet spans lines: look back over it whole.
+            if let Some(back) = held.take_snippet(before) {
+                let at = cursor - back;
+                let head = &value[..at];
+                let line = head.bytes().filter(|b| *b == b'\n').count();
+                let column = head[head.rfind('\n').map_or(0, |i| i + 1)..].chars().count();
+                state.update(cx, |s, cx| s.set_cursor_position(Position::new(line as u32, column as u32), window, cx));
+            }
+        });
+        self.completer = Some((completer, sub));
+    }
+
+    pub fn completer(&self) -> Option<&Rc<Completer>> {
+        self.completer.as_ref().map(|(c, _)| c)
     }
 
     /// Whether Escape stays inside (on by default when editable).

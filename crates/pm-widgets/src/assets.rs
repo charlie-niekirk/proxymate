@@ -110,6 +110,11 @@ gpui_kit::assets::icon_assets!(
         SquareTerminal,
         AppWindow,
         Wifi,
+        // Scripts (G10): the Scripts window's buttons and console.
+        Eraser,
+        FileUp,
+        FileDown,
+        ClipboardCopy,
     ]
 );
 
