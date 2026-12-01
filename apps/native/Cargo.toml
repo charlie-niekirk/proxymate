@@ -35,6 +35,14 @@ path = "tests/render_integration.rs"
 test = false
 harness = false
 
+# G11's dialogs (Comment, Add header column, Compare's tabs, Repeat's
+# summary) the same way: `cargo test -p proxymate-native --test render_workflow`.
+[[test]]
+name = "render_workflow"
+path = "tests/render_workflow.rs"
+test = false
+harness = false
+
 [features]
 # The dev remote (PROXYMATE_DEV_REMOTE=1) and window captures. It turns on
 # gpui-kit's test support for element lookup (`click`) and offscreen frames.

@@ -438,6 +438,18 @@ impl FlowTable {
         }
     }
 
+    /// Add header column… (G11): false if it is there already or there
+    /// are eight.
+    pub fn add_header_column(&mut self, column: pm_model::HeaderColumn, cx: &mut Context<Self>) -> bool {
+        let mut prefs = self.grid.read(cx).prefs().clone();
+        if !prefs.add_header_column(column) {
+            return false;
+        }
+        self.grid.update(cx, |g, cx| g.set_prefs(prefs, cx));
+        self.prefs_changed(cx);
+        true
+    }
+
     fn prefs_changed(&mut self, cx: &mut Context<Self>) {
         let table = self.grid.read(cx).prefs().clone();
         let columns = table.header_columns.clone();
@@ -501,6 +513,9 @@ impl FlowTable {
             move |n, cx| {
                 if n > 0 {
                     let _ = grid.update(cx, |g, cx| g.select(None, cx));
+                }
+                if let Some(title) = pm_view::workflow::deleted_toast(n) {
+                    crate::features::clipboard::success(&title, None, cx);
                 }
             },
             cx,

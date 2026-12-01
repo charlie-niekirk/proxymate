@@ -83,7 +83,7 @@ pub fn send_items(ctx: &RowContext, _: &App) -> Menu {
 }
 
 /// The focused flow, if it can be sent again (else a toast says why).
-fn sendable_focus(cx: &mut App) -> Option<FlowRef> {
+pub(crate) fn sendable_focus(cx: &mut App) -> Option<FlowRef> {
     let Some((store, id)) = crate::features::inspector::focused(cx) else {
         info(NOTHING_TO_REPLAY.0, Some(NOTHING_TO_REPLAY.1.into()), cx);
         return None;

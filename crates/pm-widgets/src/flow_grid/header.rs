@@ -340,8 +340,8 @@ impl FlowGrid {
         }
         menu = menu.separator().menu_with_disabled(
             "Add header column…",
-            // The dialog comes with G11; the dev remote's `headerColumns` sets them meanwhile.
-            true,
+            // Its owner opens the dialog (G11); there can be eight.
+            self.prefs.header_columns.len() >= pm_model::MAX_HEADER_COLUMNS,
             Box::new(AddHeaderColumn),
         );
         if let Some(id @ ColumnId::Header(h)) = &pressed {
