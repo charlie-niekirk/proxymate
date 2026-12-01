@@ -187,7 +187,7 @@ Source paths are relative to `apps/desktop/ui/src` unless they start with `src-t
 | FM-18 | Comment… / Edit Comment… | `components/FlowTable/FlowContextMenu.tsx` | G11 | ☑ | G11: `pm_view::workflow::comment_item` dispatches `chrome::OpenComment` (G3's stub handler replaced); `tests/workflow.rs` `comments_save_remove_and_refuse_inline` |
 | FM-19 | Map Local… (preset, opens an unsaved rule) | `components/FlowTable/FlowContextMenu.tsx` | G7 | ☑ | G7: `features/rules/menus.rs` `flow_presets` at `flow_menu::Slot::Rules` (disabled for CONNECT and WebSocket); `tests/inspector.rs` `the_flow_row_menu_copies_cells_and_filters`; live: row menu › Map Local… drafted the rule from the flow (PR) |
 | FM-20 | Breakpoint… (preset, opens an unsaved rule) | `components/FlowTable/FlowContextMenu.tsx` | G7 | ☑ | G7: `flow_presets` Breakpoint…; live: the preset held a request (`docs/native/g7/breakpoint-queued-dark.png`) |
-| FM-21 | Rewrite… | `components/FlowTable/FlowContextMenu.tsx` | G9 | ☐ | |
+| FM-21 | Rewrite… | `components/FlowTable/FlowContextMenu.tsx` | G9 | ☑ | G9: `rewrite::rules_items` at the `Rules` slot (off for tunnels and WebSockets); `tests/rewrite.rs` `the_flow_menu_and_the_rules_menu_offer_it`, `tests/inspector.rs` row menu labels |
 | FM-22 | Script ▸ New view script…, New rewrite script…, New mock script… | `components/FlowTable/FlowContextMenu.tsx` | G10 | ☐ | |
 | FM-23 | Export HAR… (this flow) | `components/FlowTable/FlowContextMenu.tsx` | G3 | ☑ | G3: `flow_menu.rs` → `documents::save(SaveKind::Har, ids)` (this flow alone, through the save panel) |
 | FM-24 | Add <host> to SSL bypass (HTTPS flows only) | `components/FlowTable/FlowContextMenu.tsx` | G3 | ☑ | G3: `flow_menu.rs` (`AddSslBypass`, disabled unless HTTPS/WSS) |
@@ -242,7 +242,7 @@ Source paths are relative to `apps/desktop/ui/src` unless they start with `src-t
 | CP-03 | Shortcut rules: ⇧ never matches; ⌥ matches the physical key; ⌘⌫ and ⌘F are left to text fields and code editors; bare ⌫ and ⌘A only in the flow table | `lib/commands.ts` `commandForKey` | G2 | ☑ | G2: `features/commands.rs` `bind_keys` (exact bindings, so ⇧ never matches; gpui matches the physical key; ⌘⌫ yields to text fields via `!Input`; bare ⌫ and ⌘A are `FlowGrid`'s); `tests/shell.rs` `cmd_backspace_in_a_text_field_edits_the_text`. G4: ⌘F yields to the CodeView and the code editor (`CODE_VIEWS_KEEP`); `tests/body.rs` |
 | CP-04 | "Replay selected flow" ⌘R ("Nothing to replay", "Can't replay this flow" for tunnels and WebSockets) | `lib/commands.ts` | G8 | ☑ | G8: `replay.rs` `replay` command (⌘R): "Nothing to replay" without a focused flow, "Can't replay this flow" for tunnels and WebSockets (`pm_view::compose::is_sendable`); live: `keys: cmd-r` recorded and selected a new flow |
 | CP-05 | "Edit & Replay selected flow…" | `lib/commands.ts` | G8 | ☑ | G8: `replay.rs` `edit-replay` command |
-| CP-06 | "Rewrite selected flow…" | `lib/commands.ts` | G9 | ☐ | |
+| CP-06 | "Rewrite selected flow…" | `lib/commands.ts` | G9 | ☑ | G9: command `rewrite` (`features::rewrite::register`, the focused sendable flow) |
 | CP-07 | "Pin or unpin selected flow" (live capture only) | `lib/commands.ts` | G3 | ☑ | G3: `features/inspector/mod.rs` `pin` (live capture only; toggles the focused row's pin) |
 | CP-08 | "Copy URL of selected flow" (every selected URL with several) | `lib/commands.ts` | G3 | ☑ | G3: `inspector/mod.rs` `copy-url` (every URL of a multi-selection through `Engine::flow_urls`) |
 | CP-09 | "Copy selected flow as <language>", one per Copy as Code language | `lib/commands.ts` | G11 | ☑ | G11: `copy-code-<id>` commands for the focused flow; `tests/workflow.rs` `palette_commands_follow_the_selection` |
@@ -297,7 +297,7 @@ Source paths are relative to `apps/desktop/ui/src` unless they start with `src-t
 | IN-03 | Gone: "This flow is no longer available" | `components/DetailPane.tsx` | G3 | ☑ | G3: a cached `None` (the store has no such flow); `tests/inspector.rs` |
 | IN-04 | While loading, a blank pane (no message flashing on every arrow key) | `components/DetailPane.tsx` | G3 | ☑ | G3: `Load::Loading` (or a stale flow of another id) paints a blank pane |
 | IN-05 | URL bar: method pill, URL coloured for the bar (blue host, green path) with sent and GraphQL badges, status pill, HTTP version, "duration · size" | `components/DetailPane.tsx` | G3 | ☑ | G3: `inspector/parts.rs` `url_bar` (bar-toned URL as selectable text, sent and GraphQL badges, status pill, version tag, "duration · size"); `docs/native/g3/https-flow-dark.png`, `https-flow-light.png` |
-| IN-06 | URL bar: "Rewrite…" button (not CONNECT or WebSocket) | `components/DetailPane.tsx` | G9 | ☐ | G3 draws the button (`parts.rs`), which dispatches `RewriteFlow`; G9 replaces its stub handler |
+| IN-06 | URL bar: "Rewrite…" button (not CONNECT or WebSocket) | `components/DetailPane.tsx` | G9 | ☑ | G9: `features::rewrite` handles `RewriteFlow` (the stub is gone); live: `docs/native/g9/` |
 | IN-07 | URL bar: "Bypass SSL" button on decrypted or pinned flows; "In SSL bypass" (disabled) once added; tooltip explains | `components/DetailPane.tsx` `BypassButton` | G3 | ☑ | G3: `parts.rs` `bypass_button` ("In SSL bypass" disabled once added, tooltips); live: the fix added `localhost` and the next CONNECT was tunnelled (`docs/native/g3/bypass-tunnel-dark.png`) |
 | IN-08 | URL bar menu: Copy URL, Copy host, Copy path, Copy path and query, Copy method, Copy status, Copy as cURL | `components/DetailPane.tsx` `UrlBarMenu` | G3 | ☑ | G3: `inspector/menus.rs` `url_bar`; `features/inspector/menus.rs` tests; `tests/inspector.rs` `the_url_bar_and_tables_copy_the_right_text` |
 | IN-09 | URL bar menu: Filter by ▸ Host, Method, Status, App | `components/DetailPane.tsx` `UrlBarMenu` | G3 | ☑ | G3: `menus::url_bar`'s Filter by submenu; `features/inspector/menus.rs` tests |
@@ -418,7 +418,7 @@ Source paths are relative to `apps/desktop/ui/src` unless they start with `src-t
 | RU-08 | Group header: collapse chevron, on/off checkbox, name, "n of m rules enabled"; double-click renames inline (↩ saves, Escape cancels) | `components/Rules/RuleList.tsx` `GroupHeader` | G7 | ☑ | G7: `window.rs` `group_header` (chevron, checkbox, name, `pm_view::rules::group_count`; double-click renames, ↩ or leaving saves, Escape cancels); `tests/rules.rs` `the_rule_menu_reorders_groups_duplicates_and_deletes`; `docs/native/g7/rules-groups-*.png` |
 | RU-09 | Empty group: "No rules: drag rules here, or use a rule's Move to Group menu." | `components/Rules/RuleList.tsx` | G7 | ☑ | G7: `window.rs` `list` (the empty group's note) |
 | RU-10 | Rule menu: Open, Enable / Disable, Duplicate | `components/Rules/RuleList.tsx` `RuleItems` | G7 | ☑ | G7: `menus.rs` `rule_menu`; `features::rules::menus::tests::a_rule_menu_moves_within_its_section_and_copies`; `tests/rules.rs` `the_rule_menu_reorders_groups_duplicates_and_deletes` |
-| RU-11 | Rule menu: Edit visually… (visual rewrites) | `components/Rules/RuleList.tsx` `RuleItems` | G9 | ☐ | |
+| RU-11 | Rule menu: Edit visually… (visual rewrites) | `components/Rules/RuleList.tsx` `RuleItems` | G9 | ☑ | G9: `rules::menus::rule_menu` adds `EditVisually` when `rewrite::offers_edit_visually`; `tests/rewrite.rs`; live `{"rulesMenu": "rule:<id>"}` |
 | RU-12 | Rule menu: Move to top, Move to bottom (within its section) | `components/Rules/RuleList.tsx` `RuleItems` | G7 | ☑ | G7: `rule_menu` (`pm_view::rules::order_to_edge`; disabled at the section's ends); `tests/rules.rs` `the_rule_menu_reorders_groups_duplicates_and_deletes` |
 | RU-13 | Rule menu: Move to group ▸ each group, New group…, No group | `components/Rules/RuleList.tsx` `RuleItems` | G7 | ☑ | G7: `rule_menu` Move to group ▸; `tests/rules.rs` `the_rule_menu_reorders_groups_duplicates_and_deletes` |
 | RU-14 | Rule menu: Copy name, Copy as JSON, Delete | `components/Rules/RuleList.tsx` `RuleItems` | G7 | ☑ | G7: `rule_menu` (Copy as JSON is `rule_json`); `tests/rules.rs` `the_rule_menu_reorders_groups_duplicates_and_deletes` |
@@ -427,7 +427,7 @@ Source paths are relative to `apps/desktop/ui/src` unless they start with `src-t
 | RU-17 | Group menu: Delete group, keep its rules; Delete group and its N rules | `components/Rules/RuleList.tsx` `GroupItems` | G7 | ☑ | G7: `group_menu`; `tests/rules.rs` `the_rule_menu_reorders_groups_duplicates_and_deletes` |
 | RU-18 | Breakpoint timeout field under the list (seconds, 0 waits forever) | `components/Rules/RuleList.tsx` `BreakpointTimeout` | G7 | ☑ | G7: `window.rs` `timeout_row` (the `rule_settings` cache, `mutations::set_rule_settings`); live: set to 20 s, a held request continued after 20.0 s (PR) |
 | RU-19 | Rule form header: name, "Disabled", origin badge, group picker ("No group"), "Group off", "Unsaved" | `components/Rules/RulesEditor.tsx` `RuleForm` | G7 | ☑ | G7: `features/rules/form.rs` header (name, "Disabled", origin badge, group picker with "No group", "Group off", "Unsaved"); `docs/native/g7/rules-groups-light.png` |
-| RU-20 | Rule form: Edit visually button for rules with visual rewrites | `components/Rules/RulesEditor.tsx` `RuleForm` | G9 | ☐ | |
+| RU-20 | Rule form: Edit visually button for rules with visual rewrites | `components/Rules/RulesEditor.tsx` `RuleForm` | G9 | ☑ | G9: the form header's Edit visually button (the form's live rule, `rules::form_rule`); `docs/native/g9/rules-edit-visually-light.png`; `tests/render.rs` rules case |
 | RU-21 | Live validation as you type (engine compiles the rule), error in the footer; Delete; Save / Save rule (disabled when invalid or unchanged) | `components/Rules/RulesEditor.tsx` `RuleForm` | G7 | ☑ | G7: `form.rs` (`Engine::validate_rule` `VALIDATE_AFTER` 200 ms after each change; unparsed JSON, numbers and status ranges block Save too); `tests/rules.rs` `the_form_validates_saves_and_its_pickers_apply` |
 | RU-22 | Match: Methods (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS) | `components/Rules/MatcherBuilder.tsx` | G7 | ☑ | G7: `form.rs` `matcher` (method toggles, "any method"); `pm_view::rules::tests::the_editor_reads_and_writes_matcher_fields` |
 | RU-23 | Match: Scheme (Any, http, https) · port | `components/Rules/MatcherBuilder.tsx` | G7 | ☑ | G7: `form.rs` `matcher` (Any/http/https · port); `pm_view::rules::tests::the_editor_reads_and_writes_matcher_fields` |
@@ -489,19 +489,19 @@ Source paths are relative to `apps/desktop/ui/src` unless they start with `src-t
 
 | ID | Behaviour | Source | Phase | Status | Evidence |
 |---|---|---|---|---|---|
-| RW-01 | Rewrite dialog titled "Rewrite" (or "Edit rewrite" for a saved rule); "Loading the flow…" | `components/Rewrite/RewriteDialog.tsx` | G9 | ☐ | |
-| RW-02 | Opens from Rewrite… on a flow (live or document), the URL bar and Edit visually | `components/Rewrite/RewriteDialog.tsx`, `lib/actions.ts` `openRewrite` | G9 | ☐ | |
-| RW-03 | Rule name field | `components/Rewrite/RewriteEditor.tsx` | G9 | ☐ | |
-| RW-04 | Side switch Request / Response with change counts | `components/Rewrite/RewriteEditor.tsx` | G9 | ☐ | |
-| RW-05 | Tabs: Request Headers, Query, Body; Response Status, Headers, Body | `components/Rewrite/RewriteEditor.tsx` | G9 | ☐ | |
-| RW-06 | Headers and Query editing (framing headers "Set by the proxy when the body changes") | `components/Rewrite/RewriteEditor.tsx`, `components/Rewrite/KvEditor.tsx` | G9 | ☐ | |
-| RW-07 | Status editing | `components/Rewrite/RewriteEditor.tsx` | G9 | ☐ | |
-| RW-08 | Body: JSON tree, form fields, text with Replace whole body / Find & replace pairs; "No body." | `components/Rewrite/BodyPane.tsx` | G9 | ☐ | |
-| RW-09 | "Applies to" chips: Exact URL, This path with these query parameters, This path, any query string, Path glob (id-like segments become *), Ignore query, Advanced… | `components/Rewrite/MatcherChips.tsx` | G9 | ☐ | |
-| RW-10 | Preview: engine dry run "The <side> after the rule" or "No match: …", header diff, body line diff | `components/Rewrite/Preview.tsx` | G9 | ☐ | |
-| RW-11 | Actions panel: generated actions, "Kept from the saved rule", problems; "Edit the flow to add actions." | `components/Rewrite/RewriteEditor.tsx`, `components/Rewrite/parts.tsx` | G9 | ☐ | |
-| RW-12 | Footer: "No changes yet." / "N changes · kept · problems", Cancel, Create rule / Save rule | `components/Rewrite/RewriteEditor.tsx` | G9 | ☐ | |
-| RW-13 | Edits become patches of only what changed (never a re-serialised body) | `lib/rewrite/diff.ts`, `lib/rewrite/session.ts` | G9 | ☐ | |
+| RW-01 | Rewrite dialog titled "Rewrite" (or "Edit rewrite" for a saved rule); "Loading the flow…" | `components/Rewrite/RewriteDialog.tsx` | G9 | ☑ | G9: `rewrite::window::RewriteWindow` (title and window title follow a saved rule; `view::LOADING`); live `{"rewrite": {"rule": …}}` answered "Edit rewrite" |
+| RW-02 | Opens from Rewrite… on a flow (live or document), the URL bar and Edit visually | `components/Rewrite/RewriteDialog.tsx`, `lib/actions.ts` `openRewrite` | G9 | ☑ | G9: `RewriteFlow` (flow menu, URL bar, palette; any store) and `EditVisually` (`rewrite::edit_visually`: the focused matching flow, else the newest); live in `docs/native/g9/` |
+| RW-03 | Rule name field | `components/Rewrite/RewriteEditor.tsx` | G9 | ☑ | G9: `RewriteEditor` name input; `{"rewriteEdit": {"name": …}}` |
+| RW-04 | Side switch Request / Response with change counts | `components/Rewrite/RewriteEditor.tsx` | G9 | ☑ | G9: `view::side_label`; `tests/rewrite.rs` `edits_on_both_sides_become_patches` ("Request · 2", "Response · 3") |
+| RW-05 | Tabs: Request Headers, Query, Body; Response Status, Headers, Body | `components/Rewrite/RewriteEditor.tsx` | G9 | ☑ | G9: `view::tabs`; `tests/render.rs` `rewrite_renders` |
+| RW-06 | Headers and Query editing (framing headers "Set by the proxy when the body changes") | `components/Rewrite/RewriteEditor.tsx`, `components/Rewrite/KvEditor.tsx` | G9 | ☑ | G9: G8's KvEditor with `framing_locked`, `names_locked`, `repeated_read_only`; `tests/rewrite.rs` |
+| RW-07 | Status editing | `components/Rewrite/RewriteEditor.tsx` | G9 | ☑ | G9: the Status tab (100–999); `tests/rewrite.rs` (`SetStatus 201`) |
+| RW-08 | Body: JSON tree, form fields, text with Replace whole body / Find & replace pairs; "No body." | `components/Rewrite/BodyPane.tsx` | G9 | ☑ | G9: `rewrite::body::SideBody` (JsonEditor tree with the replaced-as-a-whole badge, form KvEditor, code editor or find/replace pairs); `tests/rewrite.rs` `text_bodies_find_and_replace`, `an_array_set_as_a_whole_is_badged` |
+| RW-09 | "Applies to" chips: Exact URL, This path with these query parameters, This path, any query string, Path glob (id-like segments become *), Ignore query, Advanced… | `components/Rewrite/MatcherChips.tsx` | G9 | ☑ | G9: `pm_view::rewrite::matcher` (`CHIPS`, `MatchChoice`); Advanced… embeds G7's MatcherBuilder (`RuleForm::matcher_only`); `tests/rewrite.rs` `chips_set_the_matcher_and_advanced_shows_the_builder`; `docs/native/g9/rewrite-advanced-light.png` |
+| RW-10 | Preview: engine dry run "The <side> after the rule" or "No match: …", header diff, body line diff | `components/Rewrite/Preview.tsx` | G9 | ☑ | G9: `Engine::test_rule_in` 300 ms after the last change, `rewrite::preview` (header diff, virtualised line diff); `docs/native/g9/rewrite-edited.png`; `tests/rewrite.rs` e2e |
+| RW-11 | Actions panel: generated actions, "Kept from the saved rule", problems; "Edit the flow to add actions." | `components/Rewrite/RewriteEditor.tsx`, `components/Rewrite/parts.tsx` | G9 | ☑ | G9: `preview::actions_panel`; `tests/render.rs` `rewrite_renders` (advanced case) |
+| RW-12 | Footer: "No changes yet." / "N changes · kept · problems", Cancel, Create rule / Save rule | `components/Rewrite/RewriteEditor.tsx` | G9 | ☑ | G9: `view::footer`, `view::save_label`; Save closes the window and shows the rule in an open Rules window |
+| RW-13 | Edits become patches of only what changed (never a re-serialised body) | `lib/rewrite/diff.ts`, `lib/rewrite/session.ts` | G9 | ☑ | G9: `pm_view::rewrite::diff` and `session` with the vitest tables; `tests/rewrite.rs` `a_saved_rewrite_patches_only_the_changed_paths`; live: saved, then sent again and replayed, byte-identical but the two edited paths |
 
 ## Scripts
 
@@ -686,7 +686,7 @@ Source paths are relative to `apps/desktop/ui/src` unless they start with `src-t
 | DV-07 | Dev remote: `wsSend`, `wsClose` | `dev/remote.ts` | G6 | ☑ | G6: `wsSend`, `wsClose`, plus `streamSelect`, `streamDirection`, `streamSearch`, `streamViewer`, `wsOriginal`, `wsCompose`, `wsComposeSend`, `stream`, `tableShare`; `contextMenu` `stream:<row>` and `payload` (`dev/mod.rs`) |
 | DV-08 | Dev remote: `rules`, `rulesEditor`, `preset`, `saveRule`, `testRule`, `deleteRule`, `throttle`, `noCache`, `noCookies` | `dev/remote.ts` | G7 | ☑ | G7: `dev/rules.rs` `rules`, `openRule`, `newRule`, `preset`, `ruleEdit`, `saveRule`, `testRule`, `deleteRule`, `throttle`, `noCache`, `noCookies` (also `breakpointTimeout`, `rulesMenu`, `rulesClick`, `rulesDrag`, `rulesSelect`, `rulesRename`, `rulesScreenshot`) |
 | DV-09 | Dev remote: `replay`, `editReplay`, `compose`, `composeSend`, `breakpoints`, `breakpointAction` | `dev/remote.ts` | G8 | ☑ | G8: `dev/editing.rs`: `replay`, `editReplay`, `replaySelection`, `compose`, `composeEdit`, `composeSend`, `composeScreenshot`, `breakpoints`, `breakpoint`, `breakpointSelect`, `breakpointEdit`, `breakpointKeys`, `breakpointType`, `breakpointAction` (execute, abort, respond), `breakpointMenu`, `breakpointScreenshot` |
-| DV-10 | Dev remote: `rewrite`, `rewriteEdit` | `dev/remote.ts` | G9 | ☐ | |
+| DV-10 | Dev remote: `rewrite`, `rewriteEdit` | `dev/remote.ts` | G9 | ☑ | G9: `dev/rewrite.rs`: `rewrite`, `rewriteEdit` (plus `find`, `chip`, `anyMethod`, `textMode`) and `rewriteScreenshot` |
 | DV-11 | Dev remote: `scripts`, `scriptTemplate`, `scriptSource`, `saveScript`, `testScript` | `dev/remote.ts` | G10 | ☐ | |
 | DV-12 | Dev remote: `label`, `comment`, `headerColumns`, `compare`, `repeat`, `code`, `deleteSelection` | `dev/remote.ts` | G11 | ☑ | G11: `dev/workflow.rs`: `label`, `comment` (+ `commentText`, `commentSave`), `headerColumns` (G1's), `compare` (+ `compareTab`, `compareVolatile`, `markForCompare`), `repeat` (+ `repeatStart`, `repeatWait`, `repeatStop`, `repeatShowFlows`), `code` (answered inline), `deleteSelection`, `addColumn`, `closeDialog`, `workflow`; `selectIds`/`selectAll` are G1's |
 | DV-13 | Dev remote: `settings`, `appearance`, `mockFrom`, `mockFromFile`, `importOpenApi`, `generateMocks`, `removeMockSource`, `removeOpenApi`, `importProto`, `removeProto`, `neverRecord`, `recordingLists`, `autosave`, `autosaveNow` | `dev/remote.ts` | G12 | ☑ | G12: `dev/settings.rs`: `settings`, `settingsEdit`, `settingsChoose`, `settingsPress`, `settingsClick`, `settingsMenu`, `settingsScreenshot`, `settingsState`, and `appearance`, `mockFrom`, `mockFromFile`, `importOpenApi`, `generateMocks`, `removeMockSource`, `removeOpenApi`, `importProto`, `removeProto`, `recordingLists`, `autosave`, `autosaveNow` (`neverRecord` is G13's, `dev/integration.rs`); used for the live checks above |
@@ -718,11 +718,11 @@ Rows per owning phase. G14 also audits every row; its own row is the browser-onl
 | G6 | 19 | 19 |
 | G7 | 60 | 60 |
 | G8 | 31 | 31 |
-| G9 | 19 | 0 |
+| G9 | 19 | 19 |
 | G10 | 23 | 0 |
 | G11 | 37 | 37 |
 | G12 | 53 | 53 |
 | G13 | 29 | 29 |
 | G14 | 1 | 0 |
 | G15 | 5 | 5 |
-| **Total** | **524** | **478** |
+| **Total** | **524** | **497** |
