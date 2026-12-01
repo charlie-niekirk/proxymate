@@ -511,6 +511,8 @@ impl Render for MainWindow {
                     .child(self.content(&t, cx))
                     .child(self.footer.clone()),
             )
+            // Last: hides the native views (G5) no element painted this frame.
+            .child(crate::features::body::native::frame_end())
     }
 }
 

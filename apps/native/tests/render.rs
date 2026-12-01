@@ -10,7 +10,10 @@
 //! as hex, Edit & Replay), the Settings window (G12: each of its eleven
 //! pages from sample settings), and the Body tab with every text-family zoo
 //! fixture (G4: JSON, JSON Tree, the 10 MB JSON in the CodeView, XML,
-//! HTML, JS and CSS beautified, text, form, multipart, GraphQL, hex),
+//! HTML, JS and CSS beautified, text, form, multipart, GraphQL, hex) and
+//! every media and binary one (G5: PNG, JPEG with EXIF, animated GIF,
+//! WebP, AVIF, ICO, BMP, a mislabelled PNG, SVG, MP4, MP3, PDF, WOFF2, the
+//! HTML Preview, gRPC-web both ways, protobuf, MessagePack, CBOR),
 //! rendered by gpui's real
 //! offscreen renderer (Metal on macOS, WGPU on Linux; CI uses Mesa's
 //! lavapipe) in both themes, from injected snapshots: no engine, no proxy.
@@ -1310,6 +1313,50 @@ mod render {
             decoded_from: Option<String>,
             /// Colours that must show, with what they prove.
             expect: Vec<(fn(&Tokens) -> Rgba, &'static str)>,
+            /// The sniffed type (`BodyInfo.mime`), as the engine records it.
+            mime: Option<String>,
+            /// The engine's decoding (`<fixture>.<part>.decoded.json`) for
+            /// gRPC and Decoded (G5).
+            proto: Option<pm_model::DecodedBody>,
+            /// `(pointer, value)` the pane's `describe()` must hold (G5).
+            state: Vec<(&'static str, serde_json::Value)>,
+        }
+
+        /// A media or binary case (G5): the pane must describe `state`.
+        fn media(
+            name: &'static str,
+            part: BodyPart,
+            viewer: Option<ViewerId>,
+            expect: Vec<(fn(&Tokens) -> Rgba, &'static str)>,
+            state: Vec<(&'static str, serde_json::Value)>,
+        ) -> Case {
+            let mut case = match part {
+                BodyPart::Response => response(name, viewer, expect),
+                BodyPart::Request => request(name, expect),
+            };
+            case.viewer = viewer;
+            let decoded = format!(
+                "{name}.{}.decoded.json",
+                match part {
+                    BodyPart::Request => "request",
+                    BodyPart::Response => "response",
+                }
+            );
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../crates/pm-testkit/fixtures/zoo")
+                .join(match name {
+                    "msgpack" | "cbor" | "protobuf" | "grpc-web" => decoded,
+                    _ => String::new(),
+                });
+            case.proto = std::fs::read_to_string(&path)
+                .ok()
+                .filter(|_| path.is_file())
+                .map(|text| serde_json::from_str(&text).expect("a decoded body"));
+            case.mime = pm_view::body::content::sniff(&case.bytes, case.content_type.as_deref())
+                .mime
+                .into();
+            case.state = state;
+            case
         }
 
         fn kind(s: &str) -> ContentKind {
@@ -1342,6 +1389,9 @@ mod render {
                 viewer,
                 decoded_from: f.encoding.clone(),
                 expect,
+                mime: None,
+                proto: None,
+                state: Vec::new(),
             }
         }
 
@@ -1357,6 +1407,9 @@ mod render {
                 viewer: None,
                 decoded_from: None,
                 expect,
+                mime: None,
+                proto: None,
+                state: Vec::new(),
             }
         }
 
@@ -1399,6 +1452,122 @@ mod render {
                     vec![(comment, "hex offsets"), (string, "the ASCII column")],
                 ),
             ]
+            .into_iter()
+            .chain(media_cases())
+            .collect()
+        }
+
+        /// G5: every media and binary zoo fixture.
+        fn media_cases() -> Vec<Case> {
+            use serde_json::json;
+            let table: fn(&Tokens) -> Rgba = |t| t.pane_table;
+            let muted: fn(&Tokens) -> Rgba = |t| t.muted_foreground;
+            let fg: fn(&Tokens) -> Rgba = |t| t.foreground;
+            let key: fn(&Tokens) -> Rgba = |t| t.syntax_key;
+            let ok: fn(&Tokens) -> Rgba = |t| t.s_2xx;
+            let image = |name, state: Vec<(&'static str, serde_json::Value)>| {
+                media(
+                    name,
+                    BodyPart::Response,
+                    None,
+                    vec![(table, "the image pane"), (muted, "the info line")],
+                    state,
+                )
+            };
+            let decoded = json!("decoded");
+            vec![
+                image("png", vec![("/detail/state", decoded.clone())]),
+                image(
+                    "jpeg-exif",
+                    vec![
+                        ("/detail/state", decoded.clone()),
+                        ("/detail/info", json!("contains:EXIF")),
+                    ],
+                ),
+                image(
+                    "gif-animated",
+                    vec![("/detail/state", decoded.clone()), ("/detail/animated", json!(true))],
+                ),
+                image("webp", vec![("/detail/state", decoded.clone())]),
+                image("avif", vec![("/detail/state", json!("avif"))]),
+                image("ico", vec![("/detail/state", decoded.clone())]),
+                image("bmp", vec![("/detail/state", decoded.clone())]),
+                image("png-mislabelled", vec![("/detail/state", decoded.clone())]),
+                image(
+                    "svg-script",
+                    vec![("/detail/state", decoded.clone()), ("/viewer", json!("image"))],
+                ),
+                media(
+                    "mp4",
+                    BodyPart::Response,
+                    None,
+                    vec![(table, "the player's pane"), (muted, "the info line")],
+                    vec![("/detail/kind", json!("video"))],
+                ),
+                media(
+                    "mp3",
+                    BodyPart::Response,
+                    None,
+                    vec![(table, "the player's pane"), (muted, "the info line")],
+                    vec![("/detail/kind", json!("audio"))],
+                ),
+                media(
+                    "pdf",
+                    BodyPart::Response,
+                    None,
+                    vec![(table, "the PDF pane"), (muted, "the info line")],
+                    vec![("/detail/kind", json!("PDF"))],
+                ),
+                media(
+                    "font",
+                    BodyPart::Response,
+                    None,
+                    vec![(fg, "the sample text in the font"), (table, "the glyph table")],
+                    vec![("/detail/state", json!("loaded"))],
+                ),
+                media(
+                    "html",
+                    BodyPart::Response,
+                    Some(ViewerId::HtmlPreview),
+                    vec![(fg, "the rendered page"), (table, "the preview pane")],
+                    vec![("/shown", json!("html-preview"))],
+                ),
+                media(
+                    "grpc-web",
+                    BodyPart::Response,
+                    None,
+                    vec![(key, "the message tree"), (ok, "the OK status pill")],
+                    vec![("/detail/state", decoded.clone()), ("/detail/status", json!("OK"))],
+                ),
+                media(
+                    "grpc-web",
+                    BodyPart::Request,
+                    None,
+                    vec![(key, "the message tree")],
+                    vec![("/detail/state", decoded.clone())],
+                ),
+                media(
+                    "protobuf",
+                    BodyPart::Response,
+                    None,
+                    vec![(key, "the message tree")],
+                    vec![("/detail/state", decoded.clone())],
+                ),
+                media(
+                    "msgpack",
+                    BodyPart::Response,
+                    None,
+                    vec![(key, "the message tree")],
+                    vec![("/detail/state", decoded.clone())],
+                ),
+                media(
+                    "cbor",
+                    BodyPart::Response,
+                    None,
+                    vec![(key, "the message tree")],
+                    vec![("/detail/state", decoded)],
+                ),
+            ]
         }
 
         fn count_near(image: &image::RgbaImage, want: Rgba, tolerance: i32) -> usize {
@@ -1430,6 +1599,18 @@ mod render {
                         cx,
                     )
                 });
+                if let Some(proto) = &case.proto {
+                    caches.proto.update(cx, |c, cx| {
+                        c.set(
+                            keys::BodyKey {
+                                flow: key,
+                                part: case.part,
+                            },
+                            Arc::new(proto.clone()),
+                            cx,
+                        )
+                    });
+                }
                 let viewer = case
                     .viewer
                     .unwrap_or(pm_view::body::registry::viewers_for(case.kind)[0]);
@@ -1445,7 +1626,7 @@ mod render {
                     encoding: case.decoded_from.clone(),
                     complete: true,
                     kind: case.kind,
-                    mime: None,
+                    mime: case.mime.clone(),
                 },
                 finished: true,
                 headers: case
@@ -1469,27 +1650,49 @@ mod render {
                 ..Default::default()
             };
             let part = case.part;
+            let mut opened = None;
             let handle = cx
                 .update(|cx| {
                     cx.open_window(options, |window, cx| {
                         let pane = cx.new(|cx| BodyPane::new(part, cx));
                         pane.update(cx, |p, cx| p.set_input(input, cx));
+                        opened = Some(pane.clone());
                         let host = cx.new(|_| Host { pane });
                         cx.new(|cx| gpui_kit::base::Root::new(host, window, cx))
                     })
                 })
                 .expect("open a viewer window");
-            // Preparing, the editor's deferred text, beautify and highlighting.
+            let pane = opened.expect("the pane");
+            // Preparing, the editor's deferred text, beautify and
+            // highlighting; media decode on the background executor.
             for _ in 0..24 {
                 cx.run_until_parked();
                 cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
                     .unwrap();
+                if !case.state.is_empty() {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+            }
+            let described = cx.update(|cx| pane.read(cx).describe(cx));
+            for (pointer, want) in &case.state {
+                let got = described.pointer(pointer).cloned().unwrap_or_default();
+                match want.as_str().and_then(|w| w.strip_prefix("contains:")) {
+                    Some(part) => assert!(
+                        got.as_str().is_some_and(|g| g.contains(part)),
+                        "{}: {pointer} = {got}, wanted it to contain {part} ({described})",
+                        case.name
+                    ),
+                    None => assert_eq!(&got, want, "{}: {pointer} ({described})", case.name),
+                }
             }
             let image = cx.capture_screenshot(handle.into()).expect("a viewer frame");
             let theme = if mode.is_dark() { "dark" } else { "light" };
             let file = format!(
                 "viewer-{}-{}-{theme}.png",
-                case.name.replace('+', "-"),
+                match case.viewer {
+                    Some(ViewerId::HtmlPreview) => "html-preview".to_owned(),
+                    _ => case.name.replace('+', "-"),
+                },
                 match part {
                     BodyPart::Request => "request",
                     BodyPart::Response => "response",

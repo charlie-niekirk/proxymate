@@ -59,6 +59,12 @@
 //!   (kind, viewer, what shows, matches). `contextMenu` takes
 //!   `body:request|response` (the viewer's menu). `PROXYMATE_DEV_ZOO=1`
 //!   sends the body-viewer zoo through the app at launch ([`zoo`]).
+//! - Media and decoded viewers (G5): `{"imageZoom": {"part": "response",
+//!   "zoom": "fit" | "in" | "out" | 2.5}}`, `{"fontSample": {"part":
+//!   "response", "text": "…"}}`, `{"decodeAs": {"part": "response", "type":
+//!   "shop.v1.Order" | null}}`, `{"decodedPick": {"part": "response",
+//!   "index": 1}}`, and `{"toast": "…"}` (an info toast, to see a PDF or
+//!   player give way to it). Each answers like `body`.
 //! - Rules (G7, `dev/rules.rs`): `{"rules": true}` (opens the Rules window
 //!   and answers with its state), `{"openRule": "<id>"}`, `{"newRule": true}`,
 //!   `{"preset": {"flow": 3, "kind": "map_local" | "breakpoint"}}`,
@@ -319,7 +325,7 @@ async fn run(command: Value, cx: &mut AsyncApp) -> Value {
         let offscreen = command.get("offscreen").and_then(Value::as_bool).unwrap_or(false);
         return screenshot(window, PathBuf::from(path), offscreen, cx).await;
     }
-    json!({"error": "unknown command: try theme, screenshot, click, select, selectIds, selectAll, scrollTo, headerColumns, filter, search, protocol, content, scope, keys, palette, command, store, openDocument, closeDocument, saveSession, exportHar, recording, clear, contextMenu, sidebarFilter, workspace, autoSelect, table, requestTab, responseTab, focus, curl, inspector, streamSelect, streamDirection, streamSearch, streamViewer, wsOriginal, wsCompose, wsComposeSend, stream, wsSend, wsClose, rules, openRule, newRule, preset, ruleEdit, saveRule, testRule, deleteRule, throttle, noCache, noCookies, breakpointTimeout, rulesMenu, rulesClick, rulesDrag, rulesSelect, rulesRename, rulesScreenshot, viewer, loadAll, highlightAnyway, body, breakpoints, breakpoint, breakpointSelect, breakpointEdit, breakpointKeys, breakpointType, breakpointAction, breakpointMenu, breakpointScreenshot, replay, editReplay, replaySelection, compose, composeEdit, composeSend, composeScreenshot, open, close, deviceTab, intercept, neverRecord, injectDevices, integration, settings, settingsEdit, settingsChoose, settingsPress, settingsClick, settingsMenu, settingsScreenshot, settingsState, appearance, mockFrom, mockFromFile, importOpenApi, generateMocks, removeMockSource, removeOpenApi, importProto, removeProto, recordingLists, autosave, autosaveNow, mocking, label, comment, commentText, commentSave, compare, compareTab, compareVolatile, markForCompare, repeat, repeatStart, repeatWait, repeatStop, repeatShowFlows, code, deleteSelection, addColumn, closeDialog or workflow"})
+    json!({"error": "unknown command: try theme, screenshot, click, imageZoom, fontSample, decodeAs, decodedPick, toast, select, selectIds, selectAll, scrollTo, headerColumns, filter, search, protocol, content, scope, keys, palette, command, store, openDocument, closeDocument, saveSession, exportHar, recording, clear, contextMenu, sidebarFilter, workspace, autoSelect, table, requestTab, responseTab, focus, curl, inspector, streamSelect, streamDirection, streamSearch, streamViewer, wsOriginal, wsCompose, wsComposeSend, stream, wsSend, wsClose, rules, openRule, newRule, preset, ruleEdit, saveRule, testRule, deleteRule, throttle, noCache, noCookies, breakpointTimeout, rulesMenu, rulesClick, rulesDrag, rulesSelect, rulesRename, rulesScreenshot, viewer, loadAll, highlightAnyway, body, breakpoints, breakpoint, breakpointSelect, breakpointEdit, breakpointKeys, breakpointType, breakpointAction, breakpointMenu, breakpointScreenshot, replay, editReplay, replaySelection, compose, composeEdit, composeSend, composeScreenshot, open, close, deviceTab, intercept, neverRecord, injectDevices, integration, settings, settingsEdit, settingsChoose, settingsPress, settingsClick, settingsMenu, settingsScreenshot, settingsState, appearance, mockFrom, mockFromFile, importOpenApi, generateMocks, removeMockSource, removeOpenApi, importProto, removeProto, recordingLists, autosave, autosaveNow, mocking, label, comment, commentText, commentSave, compare, compareTab, compareVolatile, markForCompare, repeat, repeatStart, repeatWait, repeatStop, repeatShowFlows, code, deleteSelection, addColumn, closeDialog or workflow"})
 }
 
 pub(crate) async fn screenshot(window: AnyWindowHandle, path: PathBuf, offscreen: bool, cx: &mut AsyncApp) -> Value {
@@ -696,7 +702,17 @@ async fn body_command(command: &Value, window: AnyWindowHandle, cx: &mut AsyncAp
     use crate::features::body;
     use pm_model::BodyPart;
 
-    const VERBS: [&str; 4] = ["viewer", "loadAll", "highlightAnyway", "body"];
+    const VERBS: [&str; 9] = [
+        "viewer",
+        "loadAll",
+        "highlightAnyway",
+        "body",
+        "imageZoom",
+        "fontSample",
+        "decodeAs",
+        "decodedPick",
+        "toast",
+    ];
     if !VERBS.iter().any(|v| command.get(v).is_some()) {
         return None;
     }
@@ -708,8 +724,39 @@ async fn body_command(command: &Value, window: AnyWindowHandle, cx: &mut AsyncAp
         Some("response") => Ok(BodyPart::Response),
         _ => Err(format!("takes request or response, not {v}")),
     };
+    let part_in = |v: &Value| part_of(&v["part"]);
     let result: Result<(), String> = window
-        .update(cx, |_, _, cx| -> Result<(), String> {
+        .update(cx, |_, window, cx| -> Result<(), String> {
+            if let Some(v) = command.get("imageZoom") {
+                let pane = inspector.read(cx).body_pane(part_in(v)?).clone();
+                let image = pane.read(cx).image().cloned().ok_or("no image shows")?;
+                image.update(cx, |i, cx| match &v["zoom"] {
+                    Value::String(s) if s == "fit" => i.set_zoom(None, cx),
+                    Value::String(s) if s == "in" || s == "out" => i.step(s == "in", cx),
+                    z => i.set_zoom(z.as_f64().map(|z| z as f32), cx),
+                });
+            }
+            if let Some(v) = command.get("fontSample") {
+                let pane = inspector.read(cx).body_pane(part_in(v)?).clone();
+                let font = pane.read(cx).font().cloned().ok_or("no font shows")?;
+                let text = v["text"].as_str().unwrap_or_default().to_owned();
+                font.update(cx, |f, cx| f.set_sample(&text, window, cx));
+            }
+            if let Some(v) = command.get("decodeAs") {
+                let pane = inspector.read(cx).body_pane(part_in(v)?).clone();
+                let view = pane.read(cx).decoded().cloned().ok_or("no decoded viewer shows")?;
+                let action = view.read(cx).decode_as(v["type"].as_str().map(str::to_owned));
+                window.dispatch_action(Box::new(action), cx);
+            }
+            if let Some(v) = command.get("decodedPick") {
+                let pane = inspector.read(cx).body_pane(part_in(v)?).clone();
+                let view = pane.read(cx).decoded().cloned().ok_or("no decoded viewer shows")?;
+                let index = v["index"].as_u64().ok_or("takes an index")? as usize;
+                view.update(cx, |d, cx| d.pick(index, cx));
+            }
+            if let Some(v) = command.get("toast") {
+                crate::features::clipboard::info(v.as_str().unwrap_or("Toast"), None, cx);
+            }
             if let Some(v) = command.get("viewer") {
                 let kind: pm_model::ContentKind =
                     serde_json::from_value(v["kind"].clone()).map_err(|_| format!("no content kind {}", v["kind"]))?;

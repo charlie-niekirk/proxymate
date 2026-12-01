@@ -1074,9 +1074,10 @@ fn protos_changed(cx: &mut App) {
     let c = keys::settings_caches(cx);
     c.proto_schemas.update(cx, |c, cx| c.invalidate(|_, _| true, cx));
     c.proto_mappings.update(cx, |c, cx| c.invalidate(|_, _| true, cx));
-    keys::caches(cx)
-        .decoded
-        .update(cx, |c, cx| c.invalidate(|_, _| true, cx));
+    c.proto_types.update(cx, |c, cx| c.invalidate(|_, _| true, cx));
+    let caches = keys::caches(cx);
+    caches.decoded.update(cx, |c, cx| c.invalidate(|_, _| true, cx));
+    caches.proto.update(cx, |c, cx| c.invalidate(|_, _| true, cx));
 }
 
 fn mocks_changed(cx: &mut App) {
