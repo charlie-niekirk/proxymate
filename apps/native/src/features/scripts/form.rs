@@ -141,7 +141,11 @@ impl ScriptForm {
         ];
         let matcher = scripts::matcher_rule(&initial.view.clone().unwrap_or_default().matcher);
         ScriptForm {
-            tab: if initial.kind == ScriptKind::View { Tab::Runs } else { Tab::Test },
+            tab: if initial.kind == ScriptKind::View {
+                Tab::Runs
+            } else {
+                Tab::Test
+            },
             console_only: !initial.id.is_empty(),
             script: initial.clone(),
             initial,
@@ -425,7 +429,13 @@ impl ScriptForm {
         cx.notify();
     }
 
-    fn matcher_rows(&mut self, add: Option<&str>, remove: Option<(&str, usize)>, window: &mut Window, cx: &mut Context<Self>) {
+    fn matcher_rows(
+        &mut self,
+        add: Option<&str>,
+        remove: Option<(&str, usize)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let before = (self.matcher.matcher.query.len(), self.matcher.matcher.headers.len());
         if let Some(which) = add {
             edit::add_row(&mut self.matcher, which);
@@ -448,7 +458,13 @@ impl ScriptForm {
         cx.notify();
     }
 
-    fn field(&mut self, key: &str, placeholder: &str, window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
+    fn field(
+        &mut self,
+        key: &str,
+        placeholder: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<InputState> {
         if let Some((state, _)) = self.fields.get(key) {
             return state.clone();
         }
@@ -533,7 +549,12 @@ fn heading(title: &str, hint: Option<&str>, t: &Tokens) -> AnyElement {
 }
 
 /// A bordered box with a title strip.
-fn card(id: impl Into<SharedString>, title: impl Into<SharedString>, body: AnyElement, t: &Tokens) -> gpui_kit::Stateful<gpui_kit::Div> {
+fn card(
+    id: impl Into<SharedString>,
+    title: impl Into<SharedString>,
+    body: AnyElement,
+    t: &Tokens,
+) -> gpui_kit::Stateful<gpui_kit::Div> {
     let title = title.into();
     div()
         .id(id.into())
@@ -578,13 +599,16 @@ impl ScriptForm {
                 .gap(px(4.))
                 .children(scripts::KIND_ORDER.into_iter().map(|k| {
                     let on = self.script.kind == k;
-                    tone(on, Button::new(SharedString::from(format!("script-kind-{}", scripts::kind_id(k)))))
-                        .small()
-                        .h(px(24.))
-                        .selected(on)
-                        .label(format!("{} script", scripts::kind_label(k)))
-                        .accessibility_label(SharedString::from(format!("{} script", scripts::kind_label(k))))
-                        .on_click(cx.listener(move |this, _, _, cx| this.set_kind(k, cx)))
+                    tone(
+                        on,
+                        Button::new(SharedString::from(format!("script-kind-{}", scripts::kind_id(k)))),
+                    )
+                    .small()
+                    .h(px(24.))
+                    .selected(on)
+                    .label(format!("{} script", scripts::kind_label(k)))
+                    .accessibility_label(SharedString::from(format!("{} script", scripts::kind_label(k))))
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_kind(k, cx)))
                 }))
                 .into_any_element()
         };
@@ -601,7 +625,10 @@ impl ScriptForm {
             .border_color(t.border.hsla())
             .child(
                 div().w(px(320.)).child(gpui_kit::Styled::h(
-                    Input::new(&self.name).id("script-name").small().aria_label("Script name"),
+                    Input::new(&self.name)
+                        .id("script-name")
+                        .small()
+                        .aria_label("Script name"),
                     px(CONTROL_H),
                 )),
             )
@@ -645,16 +672,21 @@ impl ScriptForm {
             .h(px(30.))
             .border_b_1()
             .border_color(t.border.hsla())
-            .children([(Tab::Runs, runs), (Tab::Test, "Test"), (Tab::Console, "Console")].map(|(tab, label)| {
-                let on = self.tab == tab;
-                Button::new(SharedString::from(format!("script-tab-{}", tab.id())))
-                    .ghost()
-                    .xsmall()
-                    .selected(on)
-                    .label(label)
-                    .accessibility_label(SharedString::from(format!("{label} tab{}", if on { ", selected" } else { "" })))
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_tab(tab, cx)))
-            }))
+            .children(
+                [(Tab::Runs, runs), (Tab::Test, "Test"), (Tab::Console, "Console")].map(|(tab, label)| {
+                    let on = self.tab == tab;
+                    Button::new(SharedString::from(format!("script-tab-{}", tab.id())))
+                        .ghost()
+                        .xsmall()
+                        .selected(on)
+                        .label(label)
+                        .accessibility_label(SharedString::from(format!(
+                            "{label} tab{}",
+                            if on { ", selected" } else { "" }
+                        )))
+                        .on_click(cx.listener(move |this, _, _, cx| this.set_tab(tab, cx)))
+                }),
+            )
             .into_any_element()
     }
 
@@ -745,10 +777,13 @@ impl ScriptForm {
             .gap(px(12.))
             .children(scripts::PARTS.map(|(part, label)| {
                 let this = this.clone();
-                Checkbox::new(SharedString::from(format!("view-part-{}", match part {
-                    BodyPart::Request => "request",
-                    BodyPart::Response => "response",
-                })))
+                Checkbox::new(SharedString::from(format!(
+                    "view-part-{}",
+                    match part {
+                        BodyPart::Request => "request",
+                        BodyPart::Response => "response",
+                    }
+                )))
                 .checked(view.parts.contains(&part))
                 .label(label)
                 .on_click(move |_, _, cx| {
@@ -797,16 +832,26 @@ impl ScriptForm {
             .children(options.iter().map(|(value, text)| {
                 let (k, v) = (key.to_owned(), (*value).to_owned());
                 let on = current == *value;
-                control(tone(on, Button::new(SharedString::from(format!("view-choice-{key}-{value}")))))
-                    .selected(on)
-                    .label(*text)
-                    .accessibility_label(SharedString::from(format!("{label}: {text}")))
-                    .on_click(cx.listener(move |this, _, window, cx| this.choose_matcher(&k, &v, window, cx)))
+                control(tone(
+                    on,
+                    Button::new(SharedString::from(format!("view-choice-{key}-{value}"))),
+                ))
+                .selected(on)
+                .label(*text)
+                .accessibility_label(SharedString::from(format!("{label}: {text}")))
+                .on_click(cx.listener(move |this, _, window, cx| this.choose_matcher(&k, &v, window, cx)))
             }))
             .into_any_element()
     }
 
-    fn line(&mut self, key: &str, placeholder: &str, label: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn line(
+        &mut self,
+        key: &str,
+        placeholder: &str,
+        label: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let state = self.field(key, placeholder, window, cx);
         let error = self.field_errors.contains_key(key);
         let t = *cx.tokens();
@@ -830,7 +875,14 @@ impl ScriptForm {
             .into_any_element()
     }
 
-    fn pattern(&mut self, key: &str, placeholder: &str, label: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn pattern(
+        &mut self,
+        key: &str,
+        placeholder: &str,
+        label: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let kinds: Vec<(&str, &str)> = rules::PATTERN_KINDS.iter().map(|k| (k.1, k.2)).collect();
         let kind = self.segmented(&format!("{key}.kind"), &kinds, &format!("{label} match"), cx);
         let value = self.line(key, placeholder, label, window, cx);
@@ -886,11 +938,18 @@ impl ScriptForm {
                     .selected(on)
                     .label(*m)
                     .accessibility_label(SharedString::from(format!("{m} {}", if on { "on" } else { "off" })))
-                    .on_click(cx.listener(move |this, _, window, cx| this.choose_matcher("m.method", &method, window, cx)))
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.choose_matcher("m.method", &method, window, cx)),
+                    )
             }))
             .when(methods.is_empty(), |d| d.child(muted("any method", t)));
         rows.push(field_row("Methods", vec![method_buttons.into_any_element()], t));
-        let scheme = self.segmented("m.scheme", &[("any", "Any"), ("http", "http"), ("https", "https")], "Scheme", cx);
+        let scheme = self.segmented(
+            "m.scheme",
+            &[("any", "Any"), ("http", "http"), ("https", "https")],
+            "Scheme",
+            cx,
+        );
         let port = self.line("m.port", "any port", "Port", window, cx);
         rows.push(field_row(
             "Scheme · port",
@@ -910,14 +969,22 @@ impl ScriptForm {
             for i in 0..n {
                 let base = format!("m.{which}.{i}");
                 let name = self.line(&format!("{base}.name"), "name", &format!("{label} name"), window, cx);
-                let value = self.pattern(&format!("{base}.value"), "present", &format!("{label} value"), window, cx);
+                let value = self.pattern(
+                    &format!("{base}.value"),
+                    "present",
+                    &format!("{label} value"),
+                    window,
+                    cx,
+                );
                 let w = which.to_owned();
                 let remove = Button::new(SharedString::from(format!("view-remove-{base}")))
                     .ghost()
                     .small()
                     .accessibility_label("Remove")
                     .child(pm_widgets::icon(IconName::X, t.muted_foreground.hsla(), 12.))
-                    .on_click(cx.listener(move |this, _, window, cx| this.matcher_rows(None, Some((&w, i)), window, cx)))
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.matcher_rows(None, Some((&w, i)), window, cx)),
+                    )
                     .into_any_element();
                 rows.push(field_row(
                     if i == 0 { label } else { "" },
@@ -950,7 +1017,13 @@ impl ScriptForm {
             if let Some(err) = self.field_errors.get("m.status").cloned() {
                 rows.push(field_row(
                     "",
-                    vec![div().text_size(px(11.)).text_color(t.s_failed.hsla()).child(err).into_any_element()],
+                    vec![
+                        div()
+                            .text_size(px(11.))
+                            .text_color(t.s_failed.hsla())
+                            .child(err)
+                            .into_any_element(),
+                    ],
                     t,
                 ));
             }
@@ -1000,7 +1073,9 @@ impl ScriptForm {
                         .xsmall()
                         .accessibility_label(SharedString::from(format!("Open rule {label}")))
                         .child(icon_label_owned(IconName::ListChecks, label, t))
-                        .on_click(move |_, window, cx| window.dispatch_action(Box::new(OpenRule { id: id.clone() }), cx))
+                        .on_click(move |_, window, cx| {
+                            window.dispatch_action(Box::new(OpenRule { id: id.clone() }), cx)
+                        })
                 }))
                 .into_any_element()
         };
@@ -1037,20 +1112,20 @@ impl ScriptForm {
         self.ensure_test_views(window, cx);
         let flow = selected_flow(cx).map(|(_, id)| id);
         let busy = self.test.busy;
-        let mut bar = div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(
-                Button::new("test-script")
-                    .outline()
-                    .xsmall()
-                    .disabled(flow.is_none() || busy)
-                    .icon(if busy { IconName::LoaderCircle } else { IconName::FlaskConical })
-                    .label("Test against selected flow")
-                    .accessibility_label("Test against selected flow")
-                    .on_click(cx.listener(|this, _, _, cx| this.run_test(None, cx))),
-            );
+        let mut bar = div().flex().items_center().gap(px(8.)).child(
+            Button::new("test-script")
+                .outline()
+                .xsmall()
+                .disabled(flow.is_none() || busy)
+                .icon(if busy {
+                    IconName::LoaderCircle
+                } else {
+                    IconName::FlaskConical
+                })
+                .label("Test against selected flow")
+                .accessibility_label("Test against selected flow")
+                .on_click(cx.listener(|this, _, _, cx| this.run_test(None, cx))),
+        );
         if self.script.kind == ScriptKind::View {
             let part = self.test_part;
             bar = bar.child(
@@ -1060,8 +1135,12 @@ impl ScriptForm {
                     .aria_label("Body to view")
                     .flex()
                     .gap(px(4.))
-                    .children([(BodyPart::Response, "Response body"), (BodyPart::Request, "Request body")].map(
-                        |(p, label)| {
+                    .children(
+                        [
+                            (BodyPart::Response, "Response body"),
+                            (BodyPart::Request, "Request body"),
+                        ]
+                        .map(|(p, label)| {
                             let on = part == p;
                             tone(on, Button::new(SharedString::from(format!("test-part-{label}"))))
                                 .xsmall()
@@ -1069,8 +1148,8 @@ impl ScriptForm {
                                 .label(label)
                                 .accessibility_label(label)
                                 .on_click(cx.listener(move |this, _, _, cx| this.set_test_part(p, cx)))
-                        },
-                    )),
+                        }),
+                    ),
             );
         }
         bar = bar.child(muted(scripts::test_flow_hint(flow), t));
@@ -1132,7 +1211,8 @@ impl ScriptForm {
         match result.kind {
             ScriptKind::Rewrite => {
                 if let (Some(before), Some(after)) = (&result.request_before, &result.request) {
-                    let a = scripts::message_lines(scripts::request_lines(before), result.request_body_before.as_deref());
+                    let a =
+                        scripts::message_lines(scripts::request_lines(before), result.request_body_before.as_deref());
                     let b = scripts::message_lines(scripts::request_lines(after), result.request_body.as_deref());
                     col = col.child(self.before_after("request", "Request", &a, &b, t, &mono, cx));
                 }
@@ -1158,16 +1238,14 @@ impl ScriptForm {
                         .whitespace_normal()
                         .child(text)
                         .into_any_element();
-                    col = col.child(
-                        card("script-test-mocked", "Mocked response", body, t).on_mouse_down(
-                            MouseButton::Right,
-                            cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                                if let Some(m) = this.menu_for("test:mocked", cx) {
-                                    m.show(e.position, window, cx);
-                                }
-                            }),
-                        ),
-                    );
+                    col = col.child(card("script-test-mocked", "Mocked response", body, t).on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                            if let Some(m) = this.menu_for("test:mocked", cx) {
+                                m.show(e.position, window, cx);
+                            }
+                        }),
+                    ));
                 }
             }
             ScriptKind::View => {
@@ -1193,7 +1271,8 @@ impl ScriptForm {
                 .children(entries.iter().map(|e| console_line(e, false, t, &mono)));
             col = col.child(card("script-test-console", "Console", lines.into_any_element(), t));
         }
-        col.child(muted(scripts::ran_in(result.duration_ms), t)).into_any_element()
+        col.child(muted(scripts::ran_in(result.duration_ms), t))
+            .into_any_element()
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1208,7 +1287,12 @@ impl ScriptForm {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (a, b) = scripts::changed_lines(before, after);
-        let side = |which: &'static str, label: String, lines: &[String], marks: &[bool], bg: pm_theme::Rgba, cx: &mut Context<Self>| {
+        let side = |which: &'static str,
+                    label: String,
+                    lines: &[String],
+                    marks: &[bool],
+                    bg: pm_theme::Rgba,
+                    cx: &mut Context<Self>| {
             let menu_name = format!("test:{id}-{which}");
             let rows = div()
                 .id(SharedString::from(format!("script-diff-{id}-{which}-lines")))
@@ -1224,16 +1308,21 @@ impl ScriptForm {
                         .whitespace_normal()
                         .child(if l.is_empty() { " ".to_owned() } else { l.clone() })
                 }));
-            card(SharedString::from(format!("script-diff-{id}-{which}")), label, rows.into_any_element(), t)
-                .flex_1()
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |this, e: &MouseDownEvent, window, cx| {
-                        if let Some(m) = this.menu_for(&menu_name, cx) {
-                            m.show(e.position, window, cx);
-                        }
-                    }),
-                )
+            card(
+                SharedString::from(format!("script-diff-{id}-{which}")),
+                label,
+                rows.into_any_element(),
+                t,
+            )
+            .flex_1()
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                    if let Some(m) = this.menu_for(&menu_name, cx) {
+                        m.show(e.position, window, cx);
+                    }
+                }),
+            )
         };
         div()
             .flex()
@@ -1284,7 +1373,10 @@ impl ScriptForm {
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(ClearScriptConsole), cx)),
             );
         let body: AnyElement = if shown.is_empty() {
-            div().p(px(8.)).child(muted(scripts::CONSOLE_EMPTY, t)).into_any_element()
+            div()
+                .p(px(8.))
+                .child(muted(scripts::CONSOLE_EMPTY, t))
+                .into_any_element()
         } else {
             div()
                 .flex()

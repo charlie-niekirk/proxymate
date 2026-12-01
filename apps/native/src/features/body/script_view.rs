@@ -88,8 +88,11 @@ impl ScriptViewBody {
                 let id = format!("{}-hex", self.id);
                 self.shown = Some(Shown::Hex(cx.new(|cx| {
                     HexView::new(id, bytes, cx).on_menu(move |req, window, cx| {
-                        menus::hex(&menu_bytes, req.row, req.offset, req.selection, body.as_ref())
-                            .show(req.position, window, cx)
+                        menus::hex(&menu_bytes, req.row, req.offset, req.selection, body.as_ref()).show(
+                            req.position,
+                            window,
+                            cx,
+                        )
                     })
                 })));
             }

@@ -97,7 +97,11 @@ pub fn with_kind(mut script: Script, kind: ScriptKind) -> Script {
 
 /// "Duplicate": a user script named "<name> copy".
 pub fn duplicate(script: &Script) -> Script {
-    let name = if script.name.is_empty() { "Untitled" } else { &script.name };
+    let name = if script.name.is_empty() {
+        "Untitled"
+    } else {
+        &script.name
+    };
     Script {
         id: String::new(),
         name: format!("{name} copy"),
@@ -108,7 +112,11 @@ pub fn duplicate(script: &Script) -> Script {
 
 /// The list's label for a script.
 pub fn display_name(script: &Script) -> &str {
-    if script.name.is_empty() { "Untitled" } else { &script.name }
+    if script.name.is_empty() {
+        "Untitled"
+    } else {
+        &script.name
+    }
 }
 
 /// A script differs from what was opened (or it was never saved).
@@ -270,7 +278,10 @@ pub const GLOBALS: &[Global] = &[
             m("base64DecodeText", "(text) → string"),
             m("base64DecodeJson", "(text) → any; big integers as BigInt"),
             m("base64Encode", "(data, { urlSafe }?) → string"),
-            m("decompress", "(bytes, \"gzip\" | \"deflate\" | \"br\" | \"zstd\") → Uint8Array"),
+            m(
+                "decompress",
+                "(bytes, \"gzip\" | \"deflate\" | \"br\" | \"zstd\") → Uint8Array",
+            ),
             m("parseJson", "(text) → any; big integers as BigInt"),
             m("stringifyJson", "(value, space?) → string"),
         ],
@@ -804,7 +815,10 @@ pub fn changed_lines(before: &[String], after: &[String]) -> (Vec<bool>, Vec<boo
     let a: HashSet<&str> = before.iter().map(String::as_str).collect();
     let b: HashSet<&str> = after.iter().map(String::as_str).collect();
     (
-        before.iter().map(|l| !l.is_empty() && !b.contains(l.as_str())).collect(),
+        before
+            .iter()
+            .map(|l| !l.is_empty() && !b.contains(l.as_str()))
+            .collect(),
         after.iter().map(|l| !l.is_empty() && !a.contains(l.as_str())).collect(),
     )
 }
@@ -863,7 +877,8 @@ mod tests {
 
     #[test]
     fn completions_cover_every_global_in_api_surface_and_only_those() {
-        let globals: std::collections::BTreeSet<&str> = surface().iter().map(|l| l.split('.').next().unwrap()).collect();
+        let globals: std::collections::BTreeSet<&str> =
+            surface().iter().map(|l| l.split('.').next().unwrap()).collect();
         assert_eq!(
             sorted(GLOBALS.iter().map(|g| g.name).collect()),
             globals.into_iter().collect::<Vec<_>>()
@@ -889,9 +904,11 @@ mod tests {
     #[test]
     fn completions_are_all_declared_in_proxymate_d_ts() {
         for g in GLOBALS {
-            let declared = ["const", "class", "function"]
-                .iter()
-                .any(|k| DTS.contains(&format!("declare {k} {}:", g.name)) || DTS.contains(&format!("declare {k} {} ", g.name)) || DTS.contains(&format!("declare {k} {}(", g.name)));
+            let declared = ["const", "class", "function"].iter().any(|k| {
+                DTS.contains(&format!("declare {k} {}:", g.name))
+                    || DTS.contains(&format!("declare {k} {} ", g.name))
+                    || DTS.contains(&format!("declare {k} {}(", g.name))
+            });
             assert!(declared, "{}", g.name);
             for m in g.members {
                 assert!(DTS.contains(&format!("{}(", m.label)), "{}.{}", g.name, m.label);
@@ -936,7 +953,10 @@ mod tests {
             snippet.insert,
             "export function onRequest(context, url, request) {\n    \n    return request;\n  }"
         );
-        assert_eq!(&snippet.insert[..snippet.cursor.unwrap()], "export function onRequest(context, url, request) {\n    ");
+        assert_eq!(
+            &snippet.insert[..snippet.cursor.unwrap()],
+            "export function onRequest(context, url, request) {\n    "
+        );
         assert!(is_trigger(".") && is_trigger("a") && !is_trigger(" ") && !is_trigger("("));
     }
 
@@ -980,7 +1000,11 @@ mod tests {
         let pairs: Vec<(&str, &str)> = options.iter().map(|o| (o.value.as_str(), o.label.as_str())).collect();
         assert_eq!(
             pairs,
-            [("script:a:0", "Script a"), ("script:b:0", "payload"), ("script:b:1", "token")]
+            [
+                ("script:a:0", "Script a"),
+                ("script:b:0", "payload"),
+                ("script:b:1", "token")
+            ]
         );
         let errors = script_errors(&results);
         assert_eq!(errors.len(), 1);
@@ -988,10 +1012,19 @@ mod tests {
         // The first script view unless picked or opted out.
         assert_eq!(choose_view(&options, None, false).unwrap().value, "script:a:0");
         assert_eq!(choose_view(&[], None, false), None);
-        assert_eq!(choose_view(&options, Some("script:b:1"), false).unwrap().value, "script:b:1");
-        assert_eq!(choose_view(&options, Some("script:z:0"), false).unwrap().value, "script:a:0");
+        assert_eq!(
+            choose_view(&options, Some("script:b:1"), false).unwrap().value,
+            "script:b:1"
+        );
+        assert_eq!(
+            choose_view(&options, Some("script:z:0"), false).unwrap().value,
+            "script:a:0"
+        );
         assert_eq!(choose_view(&options, None, true), None);
-        assert_eq!(choose_view(&options, Some("script:b:0"), true).unwrap().value, "script:b:0");
+        assert_eq!(
+            choose_view(&options, Some("script:b:0"), true).unwrap().value,
+            "script:b:0"
+        );
     }
 
     #[test]
@@ -1025,22 +1058,28 @@ mod tests {
         assert_eq!(v.name, "View · api.example.com/v1/items");
         assert_eq!(v.view.unwrap().matcher.host, Some(Pattern::exact("api.example.com")));
         assert_eq!(with_kind(s.clone(), ScriptKind::View).view, Some(ViewConfig::default()));
-        assert_eq!(duplicate(&Script { id: "1".into(), ..s.clone() }).name, "New mock script copy");
+        assert_eq!(
+            duplicate(&Script {
+                id: "1".into(),
+                ..s.clone()
+            })
+            .name,
+            "New mock script copy"
+        );
         assert_eq!(file_name("Decode: token/2"), "Decode- token-2.js");
         assert_eq!(file_name("  "), "script.js");
         let draft = Rule {
             name: "Rewrite · GET api.example.com/v1".into(),
             ..crate::rules::new_rule()
         };
-        let saved = Script { id: "s1".into(), name: "Add".into(), ..s };
+        let saved = Script {
+            id: "s1".into(),
+            name: "Add".into(),
+            ..s
+        };
         let rule = rule_for_script(draft, &saved);
         assert_eq!(rule.name, "Add · GET api.example.com/v1");
-        assert_eq!(
-            rule.actions,
-            [pm_model::Action::Script {
-                script_id: "s1".into()
-            }]
-        );
+        assert_eq!(rule.actions, [pm_model::Action::Script { script_id: "s1".into() }]);
         assert_eq!(rules_using(std::slice::from_ref(&rule), "s1").len(), 1);
         assert!(rules_using(&[rule], "s2").is_empty());
         let mut parts = vec![BodyPart::Response];

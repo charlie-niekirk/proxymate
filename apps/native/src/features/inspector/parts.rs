@@ -603,7 +603,13 @@ pub fn rule_badges(rules: &FlowRules, t: &Tokens) -> Option<AnyElement> {
             .child(pm_widgets::icon(IconName::PencilLine, t.rule.hsla(), 12.))
             .child(div().mr(px(4.)).text_color(t.muted_foreground.hsla()).child("Rules"))
             .children(badges)
-            .children(rules.scripts.iter().enumerate().map(|(i, issue)| script_issue(i, issue, t)))
+            .children(
+                rules
+                    .scripts
+                    .iter()
+                    .enumerate()
+                    .map(|(i, issue)| script_issue(i, issue, t)),
+            )
             .children(notes.into_iter().map(|n| {
                 div()
                     .flex()

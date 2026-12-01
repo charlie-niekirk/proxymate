@@ -1224,10 +1224,8 @@ impl RuleForm {
                         "Open the Scripts window"
                     })
                     .on_click(move |_, window, cx| match &current {
-                        Some(id) => window.dispatch_action(
-                            Box::new(crate::features::scripts::OpenScript { id: id.clone() }),
-                            cx,
-                        ),
+                        Some(id) => window
+                            .dispatch_action(Box::new(crate::features::scripts::OpenScript { id: id.clone() }), cx),
                         None => window.dispatch_action(Box::new(crate::features::scripts::OpenScripts), cx),
                     })
                     .into_any_element();

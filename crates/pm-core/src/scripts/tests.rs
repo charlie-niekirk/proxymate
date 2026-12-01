@@ -755,7 +755,9 @@ fn templates_export_their_kinds_entry_point() {
             ScriptKind::Rewrite => &["onRequest", "onResponse", "onWsMessage"],
         };
         assert!(
-            entries.iter().any(|e| t.source.contains(&format!("export function {e}("))),
+            entries
+                .iter()
+                .any(|e| t.source.contains(&format!("export function {e}("))),
             "{}",
             t.id
         );
@@ -765,7 +767,13 @@ fn templates_export_their_kinds_entry_point() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/scripts/templates");
     let mut files: Vec<String> = std::fs::read_dir(dir)
         .unwrap()
-        .map(|e| e.unwrap().file_name().to_string_lossy().trim_end_matches(".js").to_owned())
+        .map(|e| {
+            e.unwrap()
+                .file_name()
+                .to_string_lossy()
+                .trim_end_matches(".js")
+                .to_owned()
+        })
         .collect();
     files.sort();
     let mut listed: Vec<String> = ids.iter().map(|s| (*s).to_owned()).collect();

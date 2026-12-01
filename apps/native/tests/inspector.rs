@@ -385,6 +385,7 @@ fn the_flow_row_menu_copies_cells_and_filters(cx: &mut TestAppContext) {
             "—",
             "Map Local…",
             "Breakpoint…",
+            "Script",
             "—",
             "Export HAR…",
             "Add api.example.com to SSL bypass",

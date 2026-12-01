@@ -39,7 +39,9 @@ pub fn flow_scripts(ctx: &RowContext, _: &gpui_kit::App) -> Menu {
         ("New mock script…", ScriptKind::Mock),
     ]
     .into_iter()
-    .fold(Menu::new(), |m, (label, kind)| m.item(label, NewScriptForFlow { flow, kind }));
+    .fold(Menu::new(), |m, (label, kind)| {
+        m.item(label, NewScriptForFlow { flow, kind })
+    });
     Menu::new().submenu("Script", sub)
 }
 
@@ -100,9 +102,9 @@ pub fn script_row(script: &Script, flow: bool) -> Menu {
 pub fn console(entries: &[&ConsoleEntry], entry: Option<&ConsoleEntry>, selected: Option<String>, clear: bool) -> Menu {
     let mut menu = Menu::new().selection(selected);
     if let Some(e) = entry {
-        menu = menu
-            .copy("Copy message", e.message.clone(), "message")
-            .copy("Copy line", scripts::console_line(e), "line");
+        menu =
+            menu.copy("Copy message", e.message.clone(), "message")
+                .copy("Copy line", scripts::console_line(e), "line");
         if let Some(flow) = e.flow_id {
             menu = menu.item(
                 format!("Show flow {}", scripts::flow_label(flow)),
@@ -136,11 +138,17 @@ pub fn test_result(result: &ScriptTestResult, what: &str) -> Option<Menu> {
     Some(match what {
         "error" => Menu::new().copy("Copy error", result.error.clone()?, "error"),
         "request-before" => {
-            let text = lines(scripts::request_lines(result.request_before.as_ref()?), result.request_body_before.as_deref());
+            let text = lines(
+                scripts::request_lines(result.request_before.as_ref()?),
+                result.request_body_before.as_deref(),
+            );
             Menu::new().copy("Copy request before", text, "request before")
         }
         "request-after" => {
-            let text = lines(scripts::request_lines(result.request.as_ref()?), result.request_body.as_deref());
+            let text = lines(
+                scripts::request_lines(result.request.as_ref()?),
+                result.request_body.as_deref(),
+            );
             Menu::new().copy("Copy request after", text, "request after")
         }
         "response-before" => {
@@ -151,7 +159,10 @@ pub fn test_result(result: &ScriptTestResult, what: &str) -> Option<Menu> {
             Menu::new().copy("Copy response before", text, "response before")
         }
         "response-after" => {
-            let text = lines(scripts::response_lines(result.response.as_ref()?), result.response_body.as_deref());
+            let text = lines(
+                scripts::response_lines(result.response.as_ref()?),
+                result.response_body.as_deref(),
+            );
             Menu::new().copy("Copy response after", text, "response after")
         }
         "mocked" => {
@@ -178,5 +189,10 @@ pub fn issue(issue: &ScriptIssue) -> Menu {
         .copy("Copy error", issue.message.clone(), "error")
         .copy("Copy script name", issue.script_name.clone(), "script name")
         .separator()
-        .item("Open script", OpenScript { id: id(&issue.script_id) })
+        .item(
+            "Open script",
+            OpenScript {
+                id: id(&issue.script_id),
+            },
+        )
 }

@@ -8123,6 +8123,7 @@ dependencies = [
  "flate2",
  "gpui-kit",
  "image",
+ "lsp-types",
  "minisign",
  "minisign-verify",
  "objc2 0.6.5",

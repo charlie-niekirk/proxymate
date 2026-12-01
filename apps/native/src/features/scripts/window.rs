@@ -109,9 +109,8 @@ pub fn open_or_focus(target: Target, cx: &mut App) {
 
 impl ScriptsWindow {
     pub fn new(scripts: Entity<Latest<Vec<Script>>>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let subscriptions = vec![cx.observe_in(&scripts, window, |this, _, window, cx| {
-            this.scripts_changed(window, cx)
-        })];
+        let subscriptions =
+            vec![cx.observe_in(&scripts, window, |this, _, window, cx| this.scripts_changed(window, cx))];
         ScriptsWindow {
             scripts,
             selected: None,
@@ -153,10 +152,7 @@ impl ScriptsWindow {
     }
 
     /// Runs `f` on the open form, in its window (deferred, as above).
-    pub fn update_form(
-        cx: &mut App,
-        f: impl FnOnce(&mut ScriptForm, &mut Window, &mut Context<ScriptForm>) + 'static,
-    ) {
+    pub fn update_form(cx: &mut App, f: impl FnOnce(&mut ScriptForm, &mut Window, &mut Context<ScriptForm>) + 'static) {
         cx.defer(move |cx| {
             let Some((window, view)) = ScriptsWindow::global(cx) else {
                 return;
@@ -208,7 +204,10 @@ impl ScriptsWindow {
         };
         if self.selected == id
             && script.is_some()
-            && self.form.as_ref().is_some_and(|f| f.read(cx).initial().id == *id.as_ref().unwrap())
+            && self
+                .form
+                .as_ref()
+                .is_some_and(|f| f.read(cx).initial().id == *id.as_ref().unwrap())
         {
             cx.notify();
             return;
@@ -225,15 +224,17 @@ impl ScriptsWindow {
             return;
         };
         let form = cx.new(|cx| ScriptForm::new(script, window, cx));
-        self._form_events = Some(cx.subscribe_in(&form, window, |this, _, e: &FormEvent, window, cx| match e {
-            FormEvent::Saved(script) => {
-                this.draft = false;
-                this.pending = None;
-                this.selected = Some(script.id.clone());
-                let _ = window;
-                cx.notify();
-            }
-        }));
+        self._form_events = Some(
+            cx.subscribe_in(&form, window, |this, _, e: &FormEvent, window, cx| match e {
+                FormEvent::Saved(script) => {
+                    this.draft = false;
+                    this.pending = None;
+                    this.selected = Some(script.id.clone());
+                    let _ = window;
+                    cx.notify();
+                }
+            }),
+        );
         self.form = Some(form);
     }
 
@@ -279,7 +280,10 @@ impl ScriptsWindow {
         }
         let id = key.strip_prefix("script:")?;
         let script = self.list(cx).into_iter().find(|s| s.id == id)?;
-        Some(menus::script_row(&script, crate::features::rules::form::selected_flow(cx).is_some()))
+        Some(menus::script_row(
+            &script,
+            crate::features::rules::form::selected_flow(cx).is_some(),
+        ))
     }
 
     // ---- Rendering ----
@@ -484,7 +488,10 @@ impl ScriptsWindow {
                     div()
                         .id(SharedString::from(format!("template-{}", tpl.id)))
                         .role(Role::Button)
-                        .aria_label(SharedString::from(format!("New script: {}. {}", tpl.name, tpl.description)))
+                        .aria_label(SharedString::from(format!(
+                            "New script: {}. {}",
+                            tpl.name, tpl.description
+                        )))
                         .flex()
                         .flex_col()
                         .px(px(8.))

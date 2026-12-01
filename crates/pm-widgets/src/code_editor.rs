@@ -129,7 +129,8 @@ impl CodeEditor {
     /// gets its cursor placed after the edit, as CodeMirror's would.
     pub fn set_completer(&mut self, completer: Rc<Completer>, window: &mut Window, cx: &mut Context<Self>) {
         let provider: Rc<dyn gpui_kit::base::input::CompletionProvider> = completer.clone();
-        self.state.update(cx, |s, _| s.lsp_mut().completion_provider = Some(provider));
+        self.state
+            .update(cx, |s, _| s.lsp_mut().completion_provider = Some(provider));
         let held = completer.clone();
         let sub = cx.subscribe_in(&self.state, window, move |_, state, e: &InputEvent, window, cx| {
             if !matches!(e, InputEvent::Change) || !held.has_snippets() {
@@ -146,7 +147,9 @@ impl CodeEditor {
                 let head = &value[..at];
                 let line = head.bytes().filter(|b| *b == b'\n').count();
                 let column = head[head.rfind('\n').map_or(0, |i| i + 1)..].chars().count();
-                state.update(cx, |s, cx| s.set_cursor_position(Position::new(line as u32, column as u32), window, cx));
+                state.update(cx, |s, cx| {
+                    s.set_cursor_position(Position::new(line as u32, column as u32), window, cx)
+                });
             }
         });
         self.completer = Some((completer, sub));

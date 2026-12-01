@@ -216,7 +216,11 @@ fn new_for_flow(flow: FlowRef, kind: ScriptKind, cx: &mut App) {
 fn rule_for_script(id: &str, cx: &mut App) {
     let Some(script) = find(id, cx) else { return };
     let Some((store, flow)) = crate::features::rules::form::selected_flow(cx) else {
-        clipboard::info("Select a flow first", Some("The rule matches its method, host and path.".into()), cx);
+        clipboard::info(
+            "Select a flow first",
+            Some("The rule matches its method, host and path.".into()),
+            cx,
+        );
         return;
     };
     mutations::draft_rule_for_script(

@@ -1371,7 +1371,10 @@ impl BodyPane {
             .map(|o| (o.value.clone().into(), o.label.clone().into()))
             .collect();
         let chosen: Option<SharedString> = scripts.chosen.as_ref().map(|o| o.value.clone().into());
-        let picker_label = scripts.chosen.as_ref().map_or_else(|| viewer.label().to_owned(), |o| o.label.clone());
+        let picker_label = scripts
+            .chosen
+            .as_ref()
+            .map_or_else(|| viewer.label().to_owned(), |o| o.label.clone());
         let picker = Button::new(match part {
             BodyPart::Request => "request-viewer-select",
             BodyPart::Response => "response-viewer-select",
@@ -2159,7 +2162,13 @@ impl Render for BodyPane {
             let id: SharedString = f.script_id.clone().into();
             notes.push(
                 note("script-view-error", true, &t)
-                    .child(div().flex_1().min_w_0().truncate().child(pm_view::scripts::failure_text(f)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(pm_view::scripts::failure_text(f)),
+                    )
                     .child(
                         Button::new(SharedString::from(format!("script-view-open-{}", f.script_id)))
                             .outline()
