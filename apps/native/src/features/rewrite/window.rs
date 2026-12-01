@@ -637,6 +637,29 @@ impl RewriteEditor {
         self.changed(cx);
     }
 
+    /// Fills find/replace pair `row` of `side` (as typing would; the dev
+    /// remote's `rewriteEdit.find`).
+    pub fn set_pair(
+        &mut self,
+        side: Phase,
+        row: usize,
+        find: &str,
+        replace: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((f, r)) = (match self.body(side) {
+            SideBody::Text { pairs, .. } => pairs.get(row).map(|p| (p.find.clone(), p.replace.clone())),
+            _ => None,
+        }) else {
+            return false;
+        };
+        f.update(cx, |s, cx| s.set_value(find.to_owned(), window, cx));
+        r.update(cx, |s, cx| s.set_value(replace.to_owned(), window, cx));
+        self.pairs_changed(side, row, window, cx);
+        true
+    }
+
     fn schedule_preview(&mut self, cx: &mut Context<Self>) {
         let rule = self.rule(cx);
         let same = self
@@ -881,7 +904,7 @@ impl RewriteEditor {
 
     // ---- Rendering ----
 
-    fn header(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn header(&self, t: &Tokens) -> AnyElement {
         let src = &self.loaded.source;
         div()
             .flex_none()
@@ -908,7 +931,15 @@ impl RewriteEditor {
                     })
                     .child(src.url.clone()),
             )
-            .child(div().w(px(384.)).flex().child(line_input(&self.name, "rewrite-name", "Rule name", cx)))
+            .child(
+                div().w(px(384.)).flex().text_size(px(13.)).font_weight(FontWeight::MEDIUM).child(gpui_kit::Styled::h(
+                    gpui_kit::component::input::Input::new(&self.name)
+                        .id("rewrite-name")
+                        .small()
+                        .aria_label("Rule name"),
+                    px(28.),
+                )),
+            )
             .into_any_element()
     }
 
@@ -1402,7 +1433,7 @@ impl Render for RewriteEditor {
             .flex()
             .flex_col()
             .on_action(cx.listener(|this, _: &SaveRewrite, _, cx| this.save(cx)))
-            .child(self.header(&t, cx))
+            .child(self.header(&t))
             .child(self.chips(&t, cx))
             .when_some(self.loaded.note.clone(), |d, n| {
                 d.child(

@@ -130,6 +130,7 @@
 //!   "key": "c"}, {"add": "", "key": "k", "raw": "true"}, {"remove": "/d"}],
 //!   "headers": [{"name": "X-A", "value": "1" | null}], "query": […],
 //!   "form": […], "status": 404, "whole": true, "textMode": "replace",
+//!   "find": [["old", "new"]],
 //!   "panel": "actions", "name": "…", "chip": "glob" | "advanced",
 //!   "anyMethod": true, "save": true}}` edits it like a user (waiting for
 //!   the preview), and `{"rewriteScreenshot": "/abs/x.png"}`. Each answers

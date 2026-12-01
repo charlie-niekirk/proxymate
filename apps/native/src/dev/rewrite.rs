@@ -168,6 +168,14 @@ fn apply(e: &mut RewriteEditor, edit: &Value, window: &mut Window, cx: &mut Cont
             cx,
         );
     }
+    // `"find": [["old", "new"], …]`: the find/replace pairs, in order.
+    for (i, pair) in edit.get("find").and_then(Value::as_array).into_iter().flatten().enumerate() {
+        let (find, replace) = (pair.get(0).and_then(Value::as_str), pair.get(1).and_then(Value::as_str));
+        if !e.set_pair(side, i, find.unwrap_or_default(), replace.unwrap_or_default(), window, cx) {
+            problems.push("the body isn't text".into());
+            break;
+        }
+    }
     if let Some(panel) = edit.get("panel").and_then(Value::as_str) {
         e.set_panel(
             if panel == "actions" {
