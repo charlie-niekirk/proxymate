@@ -1256,3 +1256,77 @@ pub fn set_update_settings(
         cx,
     );
 }
+
+// ---- Workflow (G11) ----
+
+/// Puts a colour label on flows (`None` takes it off). A live label reaches
+/// the view as a changed row; a document's cached flows are refetched.
+pub fn label_flows(store: StoreId, selection: FlowSelection, label: Option<pm_model::FlowLabel>, cx: &mut App) {
+    run(
+        "Label failed",
+        move |e| e.label_flows_in(store, &selection, label),
+        move |_, cx| keys::store_changed(store, cx),
+        cx,
+    );
+}
+
+/// Sets a flow's note (empty removes it); the engine's refusal (too long,
+/// the flow is gone) comes back to `done`.
+pub fn comment_flow(
+    store: StoreId,
+    id: pm_model::FlowId,
+    comment: String,
+    done: impl FnOnce(Result<(), String>, &mut App) + 'static,
+    cx: &mut App,
+) {
+    let Some(engine) = engine(cx) else {
+        cx.defer(move |cx| done(Err("No engine".into()), cx));
+        return;
+    };
+    let task = cx.background_spawn(async move { engine.comment_flow_in(store, id, &comment) });
+    cx.spawn(async move |cx| {
+        let answer = task.await.map_err(|e| e.to_string());
+        cx.update(|cx| {
+            if answer.is_ok() {
+                keys::store_changed(store, cx);
+            }
+            done(answer, cx);
+        });
+    })
+    .detach();
+}
+
+/// Repeat…: sends a recorded request again and again (each a new live
+/// flow marked as repeated). `progress` hears the counts as they go, from
+/// the engine's threads; `done` gets the repeat's id or why it couldn't
+/// start.
+pub fn start_repeat(
+    store: StoreId,
+    id: pm_model::FlowId,
+    opts: pm_model::RepeatOpts,
+    progress: pm_core::RepeatSink,
+    done: impl FnOnce(Result<pm_model::RepeatId, String>, &mut App) + 'static,
+    cx: &mut App,
+) {
+    run_async(
+        move |engine| async move {
+            let spec = {
+                let engine = engine.clone();
+                tokio::task::spawn_blocking(move || engine.request_spec(store, id, false))
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .map_err(|e| e.to_string())?
+            };
+            engine.repeat(spec, opts, progress).map_err(|e| e.to_string())
+        },
+        done,
+        cx,
+    );
+}
+
+/// Stops a running repeat (requests in flight finish).
+pub fn cancel_repeat(id: pm_model::RepeatId, cx: &mut App) {
+    if let Some(engine) = engine(cx) {
+        engine.cancel_repeat(id);
+    }
+}

@@ -83,7 +83,8 @@ pub struct RemoveHeaderColumn {
 #[action(namespace = flow_grid, no_json)]
 pub struct ResetColumns;
 
-/// "Add header column…": the dialog arrives in G11.
+/// "Add header column…": the app handles it (G11's dialog), so the grid
+/// lets it through.
 #[derive(Clone, PartialEq, Debug, Default, gpui_kit::Action)]
 #[action(namespace = flow_grid, no_json)]
 pub struct AddHeaderColumn;
@@ -912,7 +913,6 @@ impl Render for FlowGrid {
             .on_action(cx.listener(|this, a: &ToggleColumn, _, cx| this.toggle_column(&a.id, cx)))
             .on_action(cx.listener(|this, a: &RemoveHeaderColumn, _, cx| this.remove_header_column(&a.id, cx)))
             .on_action(cx.listener(|this, _: &ResetColumns, _, cx| this.reset_columns(cx)))
-            .on_action(|_: &AddHeaderColumn, _, _| {})
             .on_drop(cx.listener(|this, _: &header::ResizeDrag, _, cx| this.end_resize(cx)))
             .relative()
             .size_full()

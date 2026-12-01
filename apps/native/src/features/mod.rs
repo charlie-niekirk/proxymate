@@ -24,6 +24,7 @@ pub mod navigate;
 pub mod replay;
 pub mod rules;
 pub mod settings;
+pub mod workflow;
 
 pub fn register(cx: &mut App) {
     clipboard::register(cx);
@@ -41,5 +42,6 @@ pub fn register(cx: &mut App) {
     breakpoints::register(cx);
     compose::register(cx);
     replay::register(cx);
+    workflow::register(cx);
     commands::bind_keys(cx);
 }
