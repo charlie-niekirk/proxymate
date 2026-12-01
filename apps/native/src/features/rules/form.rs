@@ -1760,7 +1760,10 @@ impl Render for RuleForm {
                                 .child("Edit visually"),
                         )
                         .on_click(move |_, window, cx| {
-                            window.dispatch_action(Box::new(crate::features::rewrite::EditVisually { id: id.clone() }), cx)
+                            window.dispatch_action(
+                                Box::new(crate::features::rewrite::EditVisually { id: id.clone() }),
+                                cx,
+                            )
                         }),
                 ),
             );

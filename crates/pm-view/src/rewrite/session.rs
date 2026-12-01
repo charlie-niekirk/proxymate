@@ -401,8 +401,12 @@ impl Built {
 /// The rule actions for `edits` (request side first), then the `kept` ones.
 pub fn build_actions(src: &Source, edits: &Edits, pins: &Pins, kept: &[Action]) -> Built {
     let mut out = Built::default();
-    out.actions
-        .extend(diff_headers(&src.request.headers, &edits.request.headers, Phase::Request, pins));
+    out.actions.extend(diff_headers(
+        &src.request.headers,
+        &edits.request.headers,
+        Phase::Request,
+        pins,
+    ));
     let query = diff_query(&src.request.query, &edits.request.query, pins);
     out.problems.extend(query.problems);
     out.actions.extend(query.actions);
@@ -507,7 +511,14 @@ fn body_actions(
             problems.extend(d.problems);
             d.actions
         }
-        (BodySource::Text { text, .. }, BodyEdit::Text { text: edited, mode, pairs }) => match mode {
+        (
+            BodySource::Text { text, .. },
+            BodyEdit::Text {
+                text: edited,
+                mode,
+                pairs,
+            },
+        ) => match mode {
             TextMode::Replace if edited == text => vec![],
             TextMode::Replace => vec![set_body(phase, edited.clone())],
             TextMode::Find => pairs
@@ -760,10 +771,22 @@ impl Loaded {
 /// remote's `rewriteEdit`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PointerEdit {
-    Set { pointer: String, raw: String },
-    Rename { pointer: String, key: String },
-    Add { pointer: String, key: Option<String>, raw: String },
-    Remove { pointer: String },
+    Set {
+        pointer: String,
+        raw: String,
+    },
+    Rename {
+        pointer: String,
+        key: String,
+    },
+    Add {
+        pointer: String,
+        key: Option<String>,
+        raw: String,
+    },
+    Remove {
+        pointer: String,
+    },
 }
 
 /// Applies `op` to `root` (unchanged if its pointer or JSON doesn't fit).
@@ -884,7 +907,11 @@ mod tests {
     #[test]
     fn nothing_edited_is_no_actions() {
         let src = source(r#"{"a":1}"#, "", JSON);
-        assert!(build_actions(&src, &initial_edits(&src), &Pins::new(), &[]).actions.is_empty());
+        assert!(
+            build_actions(&src, &initial_edits(&src), &Pins::new(), &[])
+                .actions
+                .is_empty()
+        );
     }
 
     #[test]
@@ -912,7 +939,9 @@ mod tests {
     #[test]
     fn the_whole_body_toggle_sets_the_body_keeping_key_order_and_numbers() {
         let src = source("{\n  \"b\": 1.50,\n  \"a\": 12345678901234567890\n}", "", JSON);
-        let mut edits = edit_response(&src, |d| set_value(d, &[key_id(d, "b")], Arc::new(Node::Num("2.50".into()))));
+        let mut edits = edit_response(&src, |d| {
+            set_value(d, &[key_id(d, "b")], Arc::new(Node::Num("2.50".into())))
+        });
         if let BodyEdit::Json { whole, .. } = &mut edits.response.as_mut().unwrap().body {
             *whole = true;
         }
@@ -1007,7 +1036,14 @@ mod tests {
             BodySource::None { note: None }
         ));
         assert_eq!(
-            body_source(&[0xff, 0xfe, 0x00], None, ContentKind::Binary, Phase::Response, &[], None),
+            body_source(
+                &[0xff, 0xfe, 0x00],
+                None,
+                ContentKind::Binary,
+                Phase::Response,
+                &[],
+                None
+            ),
             BodySource::None {
                 note: Some("A binary body can't be edited here.".into())
             }
@@ -1024,7 +1060,14 @@ mod tests {
         };
         assert_eq!(at, [Token::Index(0), Token::Key("variables".into())]);
         assert!(matches!(
-            body_source(b"[1, 2]", Some("text/plain"), ContentKind::Text, Phase::Response, &[], None),
+            body_source(
+                b"[1, 2]",
+                Some("text/plain"),
+                ContentKind::Text,
+                Phase::Response,
+                &[],
+                None
+            ),
             BodySource::Json { pretty: false, .. }
         ));
         assert!(matches!(
@@ -1032,7 +1075,14 @@ mod tests {
             BodySource::Text { note: None, .. }
         ));
         assert!(matches!(
-            body_source("\u{feff}{\n}".as_bytes(), Some(JSON), ContentKind::Json, Phase::Response, &[], None),
+            body_source(
+                "\u{feff}{\n}".as_bytes(),
+                Some(JSON),
+                ContentKind::Json,
+                Phase::Response,
+                &[],
+                None
+            ),
             BodySource::Json { pretty: true, .. }
         ));
     }

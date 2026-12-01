@@ -361,7 +361,12 @@ pub fn actions_panel(changes: &[Action], kept: &[Action], problems: &[String], t
             .flex()
             .flex_col()
             .gap(px(2.))
-            .children(changes.iter().enumerate().map(|(i, a)| action_row(("rewrite-action", i), a, t))),
+            .children(
+                changes
+                    .iter()
+                    .enumerate()
+                    .map(|(i, a)| action_row(("rewrite-action", i), a, t)),
+            ),
     );
     if !kept.is_empty() {
         col = col.child(div().mt(px(10.)).child(strip(t, view::KEPT_HEADING))).child(
@@ -373,7 +378,11 @@ pub fn actions_panel(changes: &[Action], kept: &[Action], problems: &[String], t
                 .flex()
                 .flex_col()
                 .gap(px(2.))
-                .children(kept.iter().enumerate().map(|(i, a)| action_row(("rewrite-kept", i), a, t))),
+                .children(
+                    kept.iter()
+                        .enumerate()
+                        .map(|(i, a)| action_row(("rewrite-kept", i), a, t)),
+                ),
         );
     }
     if !problems.is_empty() {

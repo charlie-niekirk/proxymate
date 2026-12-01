@@ -47,10 +47,16 @@ fn phase(value: Option<&Value>) -> Option<Phase> {
 fn pointer_edit(op: &Value) -> Option<PointerEdit> {
     let s = |k: &str| op.get(k).and_then(Value::as_str).map(str::to_owned);
     if let Some(pointer) = s("set") {
-        return Some(PointerEdit::Set { pointer, raw: s("raw")? });
+        return Some(PointerEdit::Set {
+            pointer,
+            raw: s("raw")?,
+        });
     }
     if let Some(pointer) = s("rename") {
-        return Some(PointerEdit::Rename { pointer, key: s("key")? });
+        return Some(PointerEdit::Rename {
+            pointer,
+            key: s("key")?,
+        });
     }
     if let Some(pointer) = s("remove") {
         return Some(PointerEdit::Remove { pointer });
@@ -169,9 +175,22 @@ fn apply(e: &mut RewriteEditor, edit: &Value, window: &mut Window, cx: &mut Cont
         );
     }
     // `"find": [["old", "new"], …]`: the find/replace pairs, in order.
-    for (i, pair) in edit.get("find").and_then(Value::as_array).into_iter().flatten().enumerate() {
+    for (i, pair) in edit
+        .get("find")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
         let (find, replace) = (pair.get(0).and_then(Value::as_str), pair.get(1).and_then(Value::as_str));
-        if !e.set_pair(side, i, find.unwrap_or_default(), replace.unwrap_or_default(), window, cx) {
+        if !e.set_pair(
+            side,
+            i,
+            find.unwrap_or_default(),
+            replace.unwrap_or_default(),
+            window,
+            cx,
+        ) {
             problems.push("the body isn't text".into());
             break;
         }
@@ -269,8 +288,9 @@ pub async fn command(command: &Value, cx: &mut AsyncApp) -> Option<Value> {
         if open.is_null() {
             cx.update(close);
         } else {
-            let store =
-                cx.update(|cx| crate::workspace::Workspace::global(cx).map_or(pm_model::LIVE_STORE, |w| w.read(cx).store));
+            let store = cx.update(|cx| {
+                crate::workspace::Workspace::global(cx).map_or(pm_model::LIVE_STORE, |w| w.read(cx).store)
+            });
             if let Some(flow) = open.get("flow").and_then(Value::as_u64) {
                 cx.update(|cx| rewrite::open(store, flow as u32, None, cx));
             } else if let Some(id) = open.get("rule").and_then(Value::as_str) {
@@ -320,7 +340,10 @@ pub async fn command(command: &Value, cx: &mut AsyncApp) -> Option<Value> {
             if let Value::Object(map) = &mut answer {
                 map.insert("saved".into(), json!(saved));
                 map.insert("saveError".into(), json!(error));
-                map.insert("open".into(), json!(cx.update(|cx| RewriteWindow::global(cx).is_some())));
+                map.insert(
+                    "open".into(),
+                    json!(cx.update(|cx| RewriteWindow::global(cx).is_some())),
+                );
                 map.extend(extra);
             }
             return Some(answer);

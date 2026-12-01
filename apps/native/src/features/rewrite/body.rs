@@ -116,9 +116,11 @@ impl SideBody {
                 JsonEditor::new(id, label, model, window, cx)
                     .on_menu(|req, window, cx| menus::json_row(&req.spec).show(req.position, window, cx))
             });
-            subs.push(cx.subscribe_in(&editor, window, |this, _, _: &json_editor::Changed, _, cx| {
-                this.changed(cx)
-            }));
+            subs.push(
+                cx.subscribe_in(&editor, window, |this, _, _: &json_editor::Changed, _, cx| {
+                    this.changed(cx)
+                }),
+            );
             editor
         };
         match (source, edit) {

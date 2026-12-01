@@ -395,7 +395,12 @@ impl RewriteEditor {
         );
         let response_headers = kv(
             "rewrite-headers-response",
-            loaded.initial.response.as_ref().map(|r| r.headers.clone()).unwrap_or_default(),
+            loaded
+                .initial
+                .response
+                .as_ref()
+                .map(|r| r.headers.clone())
+                .unwrap_or_default(),
             src.headers(Phase::Response).to_vec(),
             headers,
             "Header",
@@ -620,9 +625,9 @@ impl RewriteEditor {
         let grow = match self.body(side) {
             SideBody::Text { pairs, .. } => {
                 row + 1 == pairs.len()
-                    && pairs.last().is_some_and(|p| {
-                        !p.find.read(cx).value().is_empty() || !p.replace.read(cx).value().is_empty()
-                    })
+                    && pairs
+                        .last()
+                        .is_some_and(|p| !p.find.read(cx).value().is_empty() || !p.replace.read(cx).value().is_empty())
             }
             _ => false,
         };
@@ -715,7 +720,12 @@ impl RewriteEditor {
             let pairs: Vec<(String, Option<String>)> = [Phase::Request, Phase::Response]
                 .into_iter()
                 .map(|side| {
-                    let before = self.loaded.source.body(side).map(|b| b.text().to_owned()).unwrap_or_default();
+                    let before = self
+                        .loaded
+                        .source
+                        .body(side)
+                        .map(|b| b.text().to_owned())
+                        .unwrap_or_default();
                     (before, view::after(result, side).2.map(str::to_owned))
                 })
                 .collect();
@@ -932,13 +942,18 @@ impl RewriteEditor {
                     .child(src.url.clone()),
             )
             .child(
-                div().w(px(384.)).flex().text_size(px(13.)).font_weight(FontWeight::MEDIUM).child(gpui_kit::Styled::h(
-                    gpui_kit::component::input::Input::new(&self.name)
-                        .id("rewrite-name")
-                        .small()
-                        .aria_label("Rule name"),
-                    px(28.),
-                )),
+                div()
+                    .w(px(384.))
+                    .flex()
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(gpui_kit::Styled::h(
+                        gpui_kit::component::input::Input::new(&self.name)
+                            .id("rewrite-name")
+                            .small()
+                            .aria_label("Rule name"),
+                        px(28.),
+                    )),
             )
             .into_any_element()
     }
@@ -967,7 +982,12 @@ impl RewriteEditor {
             .items_center()
             .gap(px(6.))
             .text_size(px(12.))
-            .child(div().mr(px(4.)).text_color(t.muted_foreground.hsla()).child("Applies to"))
+            .child(
+                div()
+                    .mr(px(4.))
+                    .text_color(t.muted_foreground.hsla())
+                    .child("Applies to"),
+            )
             .child(chips)
             .child(
                 segment(Button::new("match-any-method"), any)
@@ -1050,10 +1070,13 @@ impl RewriteEditor {
             .flex()
             .gap(px(2.))
             .children(view::tabs(side).iter().map(|&tb| {
-                segment(Button::new(SharedString::from(format!("rewrite-tab-{}", tb.id()))), tb == tab)
-                    .label(tb.label())
-                    .accessibility_label(SharedString::from(format!("{} tab", tb.label())))
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_tab(side, tb, cx)))
+                segment(
+                    Button::new(SharedString::from(format!("rewrite-tab-{}", tb.id()))),
+                    tb == tab,
+                )
+                .label(tb.label())
+                .accessibility_label(SharedString::from(format!("{} tab", tb.label())))
+                .on_click(cx.listener(move |this, _, _, cx| this.set_tab(side, tb, cx)))
             }));
         let pane = self.pane(side, tab, t, cx);
         div()
@@ -1113,7 +1136,12 @@ impl RewriteEditor {
                     .gap(px(8.))
                     .text_size(px(12.))
                     .child(div().text_color(t.muted_foreground.hsla()).child("Status"))
-                    .child(div().w(px(80.)).flex().child(line_input(&self.status, "rewrite-status", "Status", cx)))
+                    .child(
+                        div()
+                            .w(px(80.))
+                            .flex()
+                            .child(line_input(&self.status, "rewrite-status", "Status", cx)),
+                    )
                     .when(invalid, |d| {
                         d.child(
                             div()
@@ -1219,7 +1247,8 @@ impl RewriteEditor {
                 if many && !whole {
                     c = c.child(note(view::many_hint(pm_view::rewrite::session::MANY_ACTIONS), true));
                 }
-                c.child(div().flex_1().min_h_0().child(editor.clone())).into_any_element()
+                c.child(div().flex_1().min_h_0().child(editor.clone()))
+                    .into_any_element()
             }
             SideBody::Form { rows, whole } => col
                 .child(bar(vec![
@@ -1252,14 +1281,18 @@ impl RewriteEditor {
                     .aria_label("Text body")
                     .flex()
                     .gap(px(2.))
-                    .children([(TextMode::Find, "find", "Find & replace"), (TextMode::Replace, "replace", "Replace whole body")].map(
-                        |(m, id, label)| {
+                    .children(
+                        [
+                            (TextMode::Find, "find", "Find & replace"),
+                            (TextMode::Replace, "replace", "Replace whole body"),
+                        ]
+                        .map(|(m, id, label)| {
                             segment(Button::new(SharedString::from(format!("rewrite-text-{id}"))), m == mode)
                                 .label(label)
                                 .accessibility_label(label)
                                 .on_click(cx.listener(move |this, _, _, cx| this.set_text_mode(side, m, cx)))
-                        },
-                    ));
+                        }),
+                    );
                 let mut c = col;
                 if let Some(n) = n {
                     c = c.child(note(n.clone(), false));

@@ -23,8 +23,7 @@ use pm_view::compose::is_sendable;
 use pm_view::rewrite::diff::{is_visual, parse_pairs};
 use pm_view::rewrite::matcher::FlowTarget;
 use pm_view::rewrite::session::{
-    Loaded, PREVIEW_LIMIT, RequestSource, ResponseSource, Source, body_source, content_type, header_rows,
-    raw_query,
+    Loaded, PREVIEW_LIMIT, RequestSource, ResponseSource, Source, body_source, content_type, header_rows, raw_query,
 };
 
 use crate::features::chrome::RewriteFlow;
@@ -49,9 +48,8 @@ pub fn register(cx: &mut App) {
     cx.on_action(|a: &RewriteFlow, cx| open(a.store, a.id, None, cx));
     cx.on_action(|a: &EditVisually, cx| {
         let id = a.id.to_string();
-        let rule = crate::features::rules::form_rule(&id, cx).or_else(|| {
-            crate::features::rules::book(cx).and_then(|b| b.rules.into_iter().find(|r| r.id == id))
-        });
+        let rule = crate::features::rules::form_rule(&id, cx)
+            .or_else(|| crate::features::rules::book(cx).and_then(|b| b.rules.into_iter().find(|r| r.id == id)));
         match rule {
             Some(rule) => edit_visually(rule, cx),
             None => report_error("Can't edit this rule visually", "it isn't in the rule list", cx),

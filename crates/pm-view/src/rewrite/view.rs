@@ -109,8 +109,7 @@ pub fn title(saved_rule: bool) -> &'static str {
     if saved_rule { "Edit rewrite" } else { "Rewrite" }
 }
 
-pub const DESCRIPTION: &str =
-    "Edit the flow as it should be. Saving makes a rule that changes only what you changed, on every request it matches.";
+pub const DESCRIPTION: &str = "Edit the flow as it should be. Saving makes a rule that changes only what you changed, on every request it matches.";
 pub const NO_ACTIONS: &str = "Edit the flow to add actions.";
 pub const KEPT_HEADING: &str = "Kept from the saved rule";
 pub const LOADING: &str = "Loading the flow…";
@@ -147,7 +146,10 @@ pub fn preview_status(state: &PreviewState, side: Phase) -> (String, Option<bool
             ),
             Some(true),
         ),
-        Some(r) => (format!("No match: {}", r.mismatch.as_deref().unwrap_or_default()), Some(false)),
+        Some(r) => (
+            format!("No match: {}", r.mismatch.as_deref().unwrap_or_default()),
+            Some(false),
+        ),
     }
 }
 
@@ -176,7 +178,12 @@ pub fn header_diff(before: &[Header], after: &[Header]) -> Vec<HeaderLine> {
     after
         .iter()
         .map(|h| line(h, !was.contains(&key(h)), false))
-        .chain(before.iter().filter(|h| !now.contains(&key(h))).map(|h| line(h, false, true)))
+        .chain(
+            before
+                .iter()
+                .filter(|h| !now.contains(&key(h)))
+                .map(|h| line(h, false, true)),
+        )
         .collect()
 }
 

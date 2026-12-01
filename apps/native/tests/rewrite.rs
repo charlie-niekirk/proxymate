@@ -53,7 +53,11 @@ fn changes(editor: &Entity<RewriteEditor>, cx: &mut VisualTestContext) -> Vec<Ac
 fn edits_on_both_sides_become_patches(cx: &mut TestAppContext) {
     init(cx, None);
     let (editor, cx) = open(cx, sample::rewrite());
-    assert_eq!(cx.update(|_, cx| editor.read(cx).side()), Phase::Response, "a response body opens first");
+    assert_eq!(
+        cx.update(|_, cx| editor.read(cx).side()),
+        Phase::Response,
+        "a response body opens first"
+    );
     assert!(changes(&editor, cx).is_empty());
 
     // The response: a JSON value by pointer, a header, the status.
@@ -214,7 +218,9 @@ fn text_bodies_find_and_replace(cx: &mut TestAppContext) {
         _ => panic!("a text body"),
     });
     assert_eq!(start, 1, "one blank pair to start");
-    editor.update_in(cx, |e, window, cx| e.set_pair(Phase::Response, 0, "world", "there", window, cx));
+    editor.update_in(cx, |e, window, cx| {
+        e.set_pair(Phase::Response, 0, "world", "there", window, cx)
+    });
     cx.run_until_parked();
     assert_eq!(
         changes(&editor, cx),
@@ -249,11 +255,20 @@ fn escape_stays_in_the_trees_inline_edit(cx: &mut TestAppContext) {
         t.press(Key::Enter, window, cx);
     });
     cx.run_until_parked();
-    assert!(cx.update(|_, cx| tree.read(cx).model().editing().is_some()), "editing a value");
+    assert!(
+        cx.update(|_, cx| tree.read(cx).model().editing().is_some()),
+        "editing a value"
+    );
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
-    assert!(cx.update(|_, cx| tree.read(cx).model().editing().is_none()), "the edit was cancelled");
-    assert!(cx.update(|_, cx| RewriteWindow::global(cx).is_some()), "the window stayed open");
+    assert!(
+        cx.update(|_, cx| tree.read(cx).model().editing().is_none()),
+        "the edit was cancelled"
+    );
+    assert!(
+        cx.update(|_, cx| RewriteWindow::global(cx).is_some()),
+        "the window stayed open"
+    );
     // With no edit open, Escape closes the window (Cancel).
     cx.simulate_keystrokes("escape");
     let app: &mut TestAppContext = cx;
@@ -321,7 +336,8 @@ fn a_saved_rewrite_patches_only_the_changed_paths(cx: &mut TestAppContext) {
     cx.update(|cx| proxymate_native::bridge::set_runtime(runtime.handle().clone(), cx));
 
     // A captured JSON flow (echoed back as sent).
-    let body = "{ \"z\": 1.50,  \"id\": 12345678901234567890,\n  \"a\": {\"c\": \"x\"}, \"e\": 1E3, \"role\": \"user\" }";
+    let body =
+        "{ \"z\": 1.50,  \"id\": 12345678901234567890,\n  \"a\": {\"c\": \"x\"}, \"e\": 1E3, \"role\": \"user\" }";
     let spec = RequestSpec {
         method: "POST".into(),
         url: upstream.url("/echo"),
@@ -390,7 +406,12 @@ fn a_saved_rewrite_patches_only_the_changed_paths(cx: &mut TestAppContext) {
     assert!(app.update(|cx| RewriteWindow::global(cx).is_none()), "saved and closed");
     let rules = engine.rules();
     let saved = rules.iter().find(|r| r.name.starts_with("Rewrite")).expect("the rule");
-    assert_eq!(saved.actions.len(), 2, "two JSON sets, no whole body: {:?}", saved.actions);
+    assert_eq!(
+        saved.actions.len(),
+        2,
+        "two JSON sets, no whole body: {:?}",
+        saved.actions
+    );
 
     // Sent again, the response differs only at the two paths.
     let again = send(spec);

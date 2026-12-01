@@ -347,8 +347,7 @@ pub fn breakpoint(id: pm_model::BreakpointId, phase: pm_model::Phase) -> pm_mode
 pub const BREAKPOINT_BODY: &str = r#"{"id":"o1","total":12.50,"items":[1,2]}"#;
 
 /// The response body of [`rewrite`]: numbers as written, keys in order.
-pub const REWRITE_BODY: &str =
-    "{\n  \"id\": 12345678901234567890,\n  \"name\": \"Ana\",\n  \"total\": 12.50,\n  \"tags\": [\"a\", \"b\"],\n  \"role\": \"user\"\n}";
+pub const REWRITE_BODY: &str = "{\n  \"id\": 12345678901234567890,\n  \"name\": \"Ana\",\n  \"total\": 12.50,\n  \"tags\": [\"a\", \"b\"],\n  \"role\": \"user\"\n}";
 
 /// The Rewrite window's model for `POST https://api.example.com/v1/orders?page=2`
 /// (a form request, a JSON response; G9).
@@ -374,15 +373,33 @@ pub fn rewrite() -> crate::rewrite::session::Loaded {
         },
         url: "https://api.example.com/v1/orders?page=2".into(),
         request: RequestSource {
-            headers: header_rows(&[header("content-type", form), header("accept", "*/*"), header("content-length", "17")]),
-            body: body_source(b"item=42&qty=1&q=a", Some(form), ContentKind::FormUrlEncoded, Phase::Request, &query, None),
+            headers: header_rows(&[
+                header("content-type", form),
+                header("accept", "*/*"),
+                header("content-length", "17"),
+            ]),
+            body: body_source(
+                b"item=42&qty=1&q=a",
+                Some(form),
+                ContentKind::FormUrlEncoded,
+                Phase::Request,
+                &query,
+                None,
+            ),
             query,
             content_type: Some(form.into()),
         },
         response: Some(ResponseSource {
             status: 200,
             headers: header_rows(&[header("content-type", json), header("cache-control", "no-store")]),
-            body: body_source(REWRITE_BODY.as_bytes(), Some(json), ContentKind::Json, Phase::Response, &[], None),
+            body: body_source(
+                REWRITE_BODY.as_bytes(),
+                Some(json),
+                ContentKind::Json,
+                Phase::Response,
+                &[],
+                None,
+            ),
             content_type: Some(json.into()),
         }),
     };

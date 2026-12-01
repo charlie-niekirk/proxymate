@@ -87,7 +87,10 @@ pub struct JsonDiff {
 /// body (`/variables` for GraphQL variables).
 pub fn diff_json(original: &Arc<Node>, edited: &Arc<Node>, phase: Phase, pins: &Pins, prefix: &str) -> JsonDiff {
     let json_prefix = format!("json:{}:", phase_id(phase));
-    let pinned: Vec<&str> = pins.iter().filter_map(|p| p.strip_prefix(json_prefix.as_str())).collect();
+    let pinned: Vec<&str> = pins
+        .iter()
+        .filter_map(|p| p.strip_prefix(json_prefix.as_str()))
+        .collect();
     let mut walk = Walk {
         phase,
         pins,
@@ -230,7 +233,10 @@ fn groups(rows: &[KvRow], fold: bool) -> Vec<(String, Vec<&KvRow>)> {
 }
 
 fn group<'a, 'b>(groups: &'a [(String, Vec<&'b KvRow>)], k: &str) -> Option<&'a [&'b KvRow]> {
-    groups.iter().find(|(name, _)| name == k).map(|(_, rows)| rows.as_slice())
+    groups
+        .iter()
+        .find(|(name, _)| name == k)
+        .map(|(_, rows)| rows.as_slice())
 }
 
 fn same_values(a: Option<&[&KvRow]>, b: &[&KvRow]) -> bool {
@@ -308,7 +314,8 @@ fn diff_fields(
             continue;
         }
         if rows.len() > 1 {
-            out.problems.push(format!("{k} is repeated: it can be removed, not edited"));
+            out.problems
+                .push(format!("{k} is repeated: it can be removed, not edited"));
             continue;
         }
         out.actions.push(set(k, &rows[0].value));
@@ -514,11 +521,9 @@ pub fn uncovered(saved: &[Action], rebuilt: &[Action]) -> Vec<Action> {
                 return false;
             }
             match a {
-                Action::JsonSet { phase, pointer, .. } | Action::JsonRemove { phase, pointer } => {
-                    !wholes.iter().any(|(p, w)| {
-                        p == phase && (w.is_empty() || pointer.starts_with(&format!("{w}/")))
-                    })
-                }
+                Action::JsonSet { phase, pointer, .. } | Action::JsonRemove { phase, pointer } => !wholes
+                    .iter()
+                    .any(|(p, w)| p == phase && (w.is_empty() || pointer.starts_with(&format!("{w}/")))),
                 _ => true,
             }
         })
@@ -604,7 +609,14 @@ mod tests {
         let o = original();
         let mut edited = remove(&o, &at(&o, &["flag"]));
         edited = rename(&edited, &at(&edited, &["user", "name"]), "first");
-        edited = insert(&edited, &at(&edited, &["user"]), At::End, Arc::new(Node::Obj(vec![])), "extra").0;
+        edited = insert(
+            &edited,
+            &at(&edited, &["user"]),
+            At::End,
+            Arc::new(Node::Obj(vec![])),
+            "extra",
+        )
+        .0;
         assert_eq!(
             diff_json(&o, &edited, Request, &none(), "").actions,
             [
@@ -668,7 +680,16 @@ mod tests {
     #[test]
     fn a_new_root_type_is_a_whole_body_change() {
         assert!(diff_json(&original(), &parse("[]").unwrap(), Response, &none(), "").whole_body);
-        assert!(diff_json(&parse(r#""a""#).unwrap(), &parse(r#""b""#).unwrap(), Response, &none(), "").whole_body);
+        assert!(
+            diff_json(
+                &parse(r#""a""#).unwrap(),
+                &parse(r#""b""#).unwrap(),
+                Response,
+                &none(),
+                ""
+            )
+            .whole_body
+        );
     }
 
     #[test]
@@ -713,7 +734,10 @@ mod tests {
             &o,
             &parse(r#"{"user":{"name":"Bea","id":12345678901234567890},"items":[1,2,9]}"#).unwrap(),
         );
-        let pins = Pins::from([pin_key::json(Response, "/user/name"), pin_key::json(Response, "/items/-")]);
+        let pins = Pins::from([
+            pin_key::json(Response, "/user/name"),
+            pin_key::json(Response, "/items/-"),
+        ]);
         assert_eq!(
             diff_json(&o, &result, Response, &pins, "").actions,
             [
@@ -762,7 +786,12 @@ mod tests {
     }
 
     fn headers_original() -> Vec<KvRow> {
-        rows(&[("Accept", "*/*"), ("X-Tag", "a"), ("X-Tag", "b"), ("Content-Length", "10")])
+        rows(&[
+            ("Accept", "*/*"),
+            ("X-Tag", "a"),
+            ("X-Tag", "b"),
+            ("Content-Length", "10"),
+        ])
     }
 
     #[test]
@@ -773,7 +802,12 @@ mod tests {
 
     #[test]
     fn headers_set_remove_and_re_add_repeated_ones() {
-        let edited = rows(&[("Accept", "application/json"), ("X-Tag", "a"), ("X-Tag", "c"), ("X-New", "1")]);
+        let edited = rows(&[
+            ("Accept", "application/json"),
+            ("X-Tag", "a"),
+            ("X-Tag", "c"),
+            ("X-New", "1"),
+        ]);
         assert_eq!(
             diff_headers(&headers_original(), &edited, Request, &none()),
             [
@@ -830,7 +864,10 @@ mod tests {
 
     #[test]
     fn formats_pairs_like_encode_uri_component() {
-        assert_eq!(format_pairs(&rows(&[("a b", "x&y=✓"), ("", "z"), ("k", "(ok)")])), "a%20b=x%26y%3D%E2%9C%93&k=(ok)");
+        assert_eq!(
+            format_pairs(&rows(&[("a b", "x&y=✓"), ("", "z"), ("k", "(ok)")])),
+            "a%20b=x%26y%3D%E2%9C%93&k=(ok)"
+        );
     }
 
     #[test]

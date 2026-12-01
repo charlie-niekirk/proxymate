@@ -86,7 +86,11 @@ fn pattern(kind: PatternKind, value: &str, case_insensitive: bool) -> Pattern {
 
 pub fn matcher_for(target: &FlowTarget, mode: MatchMode, any_method: bool) -> Matcher {
     Matcher {
-        methods: if any_method { vec![] } else { vec![target.method.clone()] },
+        methods: if any_method {
+            vec![]
+        } else {
+            vec![target.method.clone()]
+        },
         host: Some(pattern(PatternKind::Exact, &target.host, true)),
         port: (target.port != default_port(target.scheme)).then_some(target.port),
         path: Some(match mode {
@@ -243,7 +247,10 @@ mod tests {
                 negate: false
             }]
         );
-        let other_port = FlowTarget { port: 8443, ..t.clone() };
+        let other_port = FlowTarget {
+            port: 8443,
+            ..t.clone()
+        };
         assert_eq!(matcher_for(&other_port, MatchMode::Glob, false).port, Some(8443));
         for mode in MatchMode::ALL {
             assert_eq!(mode_of(&t, &matcher_for(&t, mode, true)), Some((mode, true)));
@@ -264,7 +271,14 @@ mod tests {
         assert_eq!(glob.matcher, matcher_for(&t, MatchMode::Glob, true));
         let advanced = glob.pick(&t, None);
         assert_eq!(advanced.mode, None);
-        assert_eq!(advanced.matcher, glob.matcher, "Advanced starts from the chip's matcher");
-        assert_eq!(advanced.toggle_any_method(&t), advanced, "Any method is off under Advanced");
+        assert_eq!(
+            advanced.matcher, glob.matcher,
+            "Advanced starts from the chip's matcher"
+        );
+        assert_eq!(
+            advanced.toggle_any_method(&t),
+            advanced,
+            "Any method is off under Advanced"
+        );
     }
 }
