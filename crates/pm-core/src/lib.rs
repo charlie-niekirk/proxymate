@@ -52,7 +52,7 @@ pub use protos::ProtoImport;
 pub use proxy::ProxyConfig;
 pub use recorder::{BodyEnd, FlowRecorder, WsRecorder};
 pub use rules::{BreakpointSink, RuleError, RulesSink};
-pub use scripts::{ConsoleSink, ScriptError, ScriptsSink};
+pub use scripts::{ConsoleSink, ScriptError, ScriptTemplate, ScriptsSink};
 pub use search::{FlowPage, SearchHit, SearchMatch, SearchPage};
 pub use settings::StorageSink;
 pub use store::FILTER_KEYS;

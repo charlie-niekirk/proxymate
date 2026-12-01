@@ -31,6 +31,7 @@ pub mod kv;
 pub mod lines;
 pub mod row_cache;
 pub mod rules;
+pub mod scripts;
 pub mod sample;
 pub mod selection;
 pub mod settings;

@@ -17,6 +17,7 @@ mod dry_run;
 mod file;
 mod host;
 mod native;
+pub(crate) mod templates;
 #[cfg(test)]
 mod tests;
 pub(crate) mod traffic;
@@ -39,6 +40,7 @@ use pm_model::{
 pub(crate) use host::{
     Call, CallInfo, Code, Exports, JsRequest, JsResponse, JsWsMessage, Output, RunResult, ScriptHost, WsScriptOut,
 };
+pub use templates::ScriptTemplate;
 pub(crate) use traffic::{MockAnswer, ScriptRun};
 
 use crate::mocks::MockMap;
