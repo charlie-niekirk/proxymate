@@ -22,7 +22,7 @@ security-framework-sys = "2.17"
 core-foundation = "0.10"
 plist = "1.10"
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSData", "NSDictionary", "NSGeometry", "NSArray", "NSEnumerator"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSData", "NSDictionary", "NSGeometry", "NSArray", "NSEnumerator", "NSURL"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = [
   "std",
   "NSWorkspace",
@@ -36,9 +36,17 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
   "NSView",
   "NSVisualEffectView",
   "NSWindow",
+  "objc2-core-foundation",
   "objc2-core-graphics",
+  "objc2-quartz-core",
 ] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGImage"] }
+# G5: PDF, video and audio viewers as child NSViews (`native_view.rs`).
+objc2-pdf-kit = { version = "0.3", default-features = false, features = ["std", "PDFDocument", "PDFPage", "PDFView", "objc2-app-kit"] }
+objc2-av-kit = { version = "0.3", default-features = false, features = ["std", "AVPlayerView", "objc2-app-kit", "objc2-av-foundation"] }
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVPlayer", "AVAsset", "AVAssetTrack", "AVMediaFormat", "objc2-core-foundation", "objc2-core-media"] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMTime"] }
 
 [lints]
 workspace = true

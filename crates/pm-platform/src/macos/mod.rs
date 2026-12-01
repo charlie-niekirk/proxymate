@@ -1,6 +1,7 @@
 //! macOS implementations.
 
 mod icon;
+pub mod native_view;
 pub mod networksetup;
 pub mod process;
 pub mod procinfo;

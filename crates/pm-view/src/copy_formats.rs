@@ -204,6 +204,33 @@ pub fn hex_dump(bytes: &[u8]) -> String {
         .join("\n")
 }
 
+/// Standard or URL-safe Base64, padding and whitespace optional; `None`
+/// for anything else.
+pub fn from_base64(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in text.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            b'=' => break,
+            b' ' | b'\n' | b'\r' | b'\t' => continue,
+            _ => return None,
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
 /// Standard Base64 with padding.
 pub fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -377,6 +404,16 @@ mod tests {
         let encoded = base64(&big);
         assert_eq!(encoded.len(), 100_000usize.div_ceil(3) * 4);
         assert!(encoded.starts_with("QUFB"));
+    }
+
+    #[test]
+    fn decodes_base64_round_trips() {
+        for bytes in [&b""[..], b"f", b"hi", b"foobar", &[0, 255, 7, 128]] {
+            assert_eq!(from_base64(&base64(bytes)).as_deref(), Some(bytes));
+        }
+        assert_eq!(from_base64("Zm9v\nYmFy").as_deref(), Some(&b"foobar"[..]));
+        assert_eq!(from_base64("-_8").as_deref(), Some(&[0xfb, 0xff][..]));
+        assert_eq!(from_base64("not base64!"), None);
     }
 
     #[test]
