@@ -33,6 +33,7 @@ pub mod rewrite;
 pub mod row_cache;
 pub mod rules;
 pub mod sample;
+pub mod scripts;
 pub mod selection;
 pub mod settings;
 pub mod stream;

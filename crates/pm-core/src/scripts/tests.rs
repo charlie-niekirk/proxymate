@@ -630,17 +630,17 @@ async fn the_api_surface_matches_api_surface_txt() {
     }
 }
 
-/// The Scripts window's templates (`apps/desktop/ui/src/lib/script-templates`)
-/// do what they say.
+/// The Scripts window's templates (`templates/`, listed in
+/// `templates::TEMPLATES`) do what they say.
 #[tokio::test]
 async fn templates_run() {
     macro_rules! template {
         ($name:literal) => {
-            include_str!(concat!(
-                "../../../../apps/desktop/ui/src/lib/script-templates/",
-                $name,
-                ".js"
-            ))
+            super::templates::TEMPLATES
+                .iter()
+                .find(|t| t.id == $name)
+                .map(|t| t.source)
+                .expect($name)
         };
     }
     let host = ScriptHost::new();
@@ -741,4 +741,42 @@ async fn templates_run() {
     assert_eq!(mocked["path"], "/v1/items");
     assert_eq!(mocked["query"]["a"], serde_json::json!(["1", "3"]));
     assert_eq!(mocked["call"], 1);
+}
+
+/// Every template exports its kind's entry point, and every file in
+/// `templates/` is listed (`lib/scripts.test.ts`'s "templates" cases).
+#[test]
+fn templates_export_their_kinds_entry_point() {
+    use super::templates::TEMPLATES;
+    for t in TEMPLATES {
+        let entries: &[&str] = match t.kind {
+            ScriptKind::View => &["onView"],
+            ScriptKind::Mock => &["onMock"],
+            ScriptKind::Rewrite => &["onRequest", "onResponse", "onWsMessage"],
+        };
+        assert!(
+            entries
+                .iter()
+                .any(|e| t.source.contains(&format!("export function {e}("))),
+            "{}",
+            t.id
+        );
+    }
+    let ids: Vec<&str> = TEMPLATES.iter().map(|t| t.id).collect();
+    assert!(ids.contains(&"decode-base64-json") && ids.contains(&"decode-jwt"));
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/scripts/templates");
+    let mut files: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| {
+            e.unwrap()
+                .file_name()
+                .to_string_lossy()
+                .trim_end_matches(".js")
+                .to_owned()
+        })
+        .collect();
+    files.sort();
+    let mut listed: Vec<String> = ids.iter().map(|s| (*s).to_owned()).collect();
+    listed.sort();
+    assert_eq!(files, listed);
 }

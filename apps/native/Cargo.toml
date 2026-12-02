@@ -107,6 +107,8 @@ gpui-kit = { workspace = true, features = ["test-support"] }
 pm-testkit.workspace = true
 # Signs test updates in the release's format (`cargo xtask bundle-macos`).
 minisign = "0.10"
+# The completion items `tests/scripts.rs` reads (G10; gpui-kit's version).
+lsp-types = { version = "0.97.0", features = ["proposed"] }
 
 # G0 spike (b) only: PDFKit in a child NSView (production code for it goes
 # in pm-platform, G5).

@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use gpui_kit::{App, Entity, Global};
 use pm_core::Engine;
-use pm_model::{BreakpointInfo, DevicesSnapshot, McpStatus, RuleBook, SidebarSnapshot, StorageStatus};
+use pm_model::{BreakpointInfo, DevicesSnapshot, McpStatus, RuleBook, Script, SidebarSnapshot, StorageStatus};
 
 use stream::Latest;
 
@@ -98,6 +98,8 @@ pub struct Streams {
     breakpoints: Option<Entity<Latest<Vec<BreakpointInfo>>>>,
     devices: Option<Entity<Latest<DevicesSnapshot>>>,
     mcp: Option<Entity<Latest<McpStatus>>>,
+    scripts: Option<Entity<Latest<Vec<Script>>>>,
+    console: Option<Entity<Latest<u64>>>,
 }
 
 impl Global for Streams {}
@@ -187,4 +189,56 @@ pub fn mcp(cx: &mut App) -> Entity<Latest<McpStatus>> {
     };
     cx.global_mut::<Streams>().mcp = Some(entity.clone());
     entity
+}
+
+/// The scripts (G10), pushed at first and whenever the UI or an agent
+/// changes them. Without a bridge (tests, offscreen renders) it is fed by
+/// the script writes in `mutations` (which read the list back) or set by
+/// hand.
+pub fn scripts(cx: &mut App) -> Entity<Latest<Vec<Script>>> {
+    if let Some(entity) = cx.default_global::<Streams>().scripts.clone() {
+        return entity;
+    }
+    let entity = match cx.try_global::<Bridge>().map(|b| b.engine.clone()) {
+        Some(engine) => stream::latest(cx, move |sink| engine.subscribe_scripts(sink)),
+        None => stream::latest(cx, |_| {}),
+    };
+    cx.global_mut::<Streams>().scripts = Some(entity.clone());
+    entity
+}
+
+/// The script console's newest sequence number (G10), pushed whenever
+/// scripts log; the entries are the `script_console` cache's. Without a
+/// bridge, as [`scripts`].
+pub fn script_console(cx: &mut App) -> Entity<Latest<u64>> {
+    if let Some(entity) = cx.default_global::<Streams>().console.clone() {
+        return entity;
+    }
+    let entity = match cx.try_global::<Bridge>().map(|b| b.engine.clone()) {
+        Some(engine) => stream::latest(cx, move |sink| engine.subscribe_script_console(sink)),
+        None => stream::latest(cx, |_| {}),
+    };
+    cx.global_mut::<Streams>().console = Some(entity.clone());
+    entity
+}
+
+/// The console's newest sequence number as last pushed (0 before any).
+pub fn console_seq(cx: &App) -> u64 {
+    cx.try_global::<Streams>()
+        .and_then(|s| s.console.as_ref())
+        .and_then(|e| e.read(cx).value)
+        .unwrap_or(0)
+}
+
+/// Sets the scripts as the engine answered a write (no bridge pushes them
+/// in tests) and makes the rule form's script list stale.
+pub fn set_scripts(list: Vec<Script>, cx: &mut App) {
+    let entity = scripts(cx);
+    entity.update(cx, |l, cx| {
+        if l.value.as_ref() != Some(&list) {
+            l.value = Some(list);
+            cx.notify();
+        }
+    });
+    keys::scripts_changed(cx);
 }

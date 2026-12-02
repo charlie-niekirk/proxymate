@@ -7,6 +7,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The completion provider's answer type (G10), as gpui-kit's editor takes it.
+anyhow = "1"
 # The code editor's grammars for the body viewers (G4); XML uses HTML's.
 gpui-kit = { workspace = true, features = [
     "tree-sitter-css",
@@ -14,6 +16,8 @@ gpui-kit = { workspace = true, features = [
     "tree-sitter-html",
     "tree-sitter-javascript",
 ] }
+# gpui-kit's completion items (G10): the version its editor uses.
+lsp-types = { version = "0.97.0", features = ["proposed"] }
 pm-model.workspace = true
 pm-theme = { workspace = true, features = ["kit"] }
 pm-view.workspace = true

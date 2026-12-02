@@ -77,6 +77,16 @@
 //!   `{"rulesClick": "<element id>"}`, `{"rulesDrag": ["rule-row-<id>", "rule-row-<id>" | "group-header-<id>"]}`,
 //!   `{"rulesSelect": "<id>"}`, `{"rulesRename": "<name>"}` (the group being renamed)
 //!   and `{"rulesScreenshot": "/abs/x.png"}`.
+//! - Scripts (G10, `dev/scripts.rs`): `{"scripts": true | false | "<id>"}`,
+//!   `{"scriptTemplate": "decode-base64-json"}`, `{"scriptSource": "…"}`,
+//!   `{"saveScript": true}`, `{"testScript": "response" | "request" | true}`
+//!   (the Tauri remote's verbs), plus `scriptName`, `scriptKind`,
+//!   `scriptEnabled`, `scriptTab`, `scriptMatcher` (`[[m.* key, value], …]`),
+//!   `scriptParts`, `{"scriptMenu": "script:<id>" | "templates" |
+//!   "console[:<seq>]" | "test:<what>", "run": "<label>"}`, `scriptsClick`,
+//!   `{"pickScriptView": "script:<id>:0" | null}` (the Body tab's dropdown)
+//!   and `scriptsScreenshot`; each answers with the window's state.
+//!   `contextMenu` takes the inspector's `script-issue:<n>`.
 //! - Settings (G12, `dev/settings.rs`): `{"settings": "network"}` opens the
 //!   window at a page (`true`: as it was; `false` closes it) and answers with
 //!   its state (page, errors, busy forms, the fields typed, Network's draft)
@@ -174,6 +184,7 @@ mod editing;
 mod integration;
 mod rewrite;
 mod rules;
+mod scripts;
 mod settings;
 mod workflow;
 pub mod zoo;
@@ -310,6 +321,9 @@ async fn run(command: Value, cx: &mut AsyncApp) -> Value {
     if let Some(answer) = rules::command(&command, cx).await {
         return answer;
     }
+    if let Some(answer) = scripts::command(&command, cx).await {
+        return answer;
+    }
     if let Some(answer) = integration::command(&command, cx).await {
         return answer;
     }
@@ -344,7 +358,7 @@ async fn run(command: Value, cx: &mut AsyncApp) -> Value {
         let offscreen = command.get("offscreen").and_then(Value::as_bool).unwrap_or(false);
         return screenshot(window, PathBuf::from(path), offscreen, cx).await;
     }
-    json!({"error": "unknown command: try theme, screenshot, click, imageZoom, fontSample, decodeAs, decodedPick, toast, select, selectIds, selectAll, scrollTo, headerColumns, filter, search, protocol, content, scope, keys, palette, command, store, openDocument, closeDocument, saveSession, exportHar, recording, clear, contextMenu, sidebarFilter, workspace, autoSelect, table, requestTab, responseTab, focus, curl, inspector, streamSelect, streamDirection, streamSearch, streamViewer, wsOriginal, wsCompose, wsComposeSend, stream, wsSend, wsClose, rules, openRule, newRule, preset, ruleEdit, saveRule, testRule, deleteRule, throttle, noCache, noCookies, breakpointTimeout, rulesMenu, rulesClick, rulesDrag, rulesSelect, rulesRename, rulesScreenshot, viewer, loadAll, highlightAnyway, body, breakpoints, breakpoint, breakpointSelect, breakpointEdit, breakpointKeys, breakpointType, breakpointAction, breakpointMenu, breakpointScreenshot, replay, editReplay, replaySelection, compose, composeEdit, composeSend, composeScreenshot, rewrite, rewriteEdit, rewriteScreenshot, open, close, deviceTab, intercept, neverRecord, injectDevices, integration, settings, settingsEdit, settingsChoose, settingsPress, settingsClick, settingsMenu, settingsScreenshot, settingsState, appearance, mockFrom, mockFromFile, importOpenApi, generateMocks, removeMockSource, removeOpenApi, importProto, removeProto, recordingLists, autosave, autosaveNow, mocking, label, comment, commentText, commentSave, compare, compareTab, compareVolatile, markForCompare, repeat, repeatStart, repeatWait, repeatStop, repeatShowFlows, code, deleteSelection, addColumn, closeDialog or workflow"})
+    json!({"error": "unknown command: try theme, screenshot, click, imageZoom, fontSample, decodeAs, decodedPick, toast, select, selectIds, selectAll, scrollTo, headerColumns, filter, search, protocol, content, scope, keys, palette, command, store, openDocument, closeDocument, saveSession, exportHar, recording, clear, contextMenu, sidebarFilter, workspace, autoSelect, table, requestTab, responseTab, focus, curl, inspector, streamSelect, streamDirection, streamSearch, streamViewer, wsOriginal, wsCompose, wsComposeSend, stream, wsSend, wsClose, rules, openRule, newRule, preset, ruleEdit, saveRule, testRule, deleteRule, throttle, noCache, noCookies, breakpointTimeout, rulesMenu, rulesClick, rulesDrag, rulesSelect, rulesRename, rulesScreenshot, scripts, scriptTemplate, scriptSource, saveScript, testScript, scriptName, scriptKind, scriptEnabled, scriptTab, scriptMatcher, scriptParts, scriptMenu, scriptsClick, pickScriptView, scriptsScreenshot, viewer, loadAll, highlightAnyway, body, breakpoints, breakpoint, breakpointSelect, breakpointEdit, breakpointKeys, breakpointType, breakpointAction, breakpointMenu, breakpointScreenshot, replay, editReplay, replaySelection, compose, composeEdit, composeSend, composeScreenshot, rewrite, rewriteEdit, rewriteScreenshot, open, close, deviceTab, intercept, neverRecord, injectDevices, integration, settings, settingsEdit, settingsChoose, settingsPress, settingsClick, settingsMenu, settingsScreenshot, settingsState, appearance, mockFrom, mockFromFile, importOpenApi, generateMocks, removeMockSource, removeOpenApi, importProto, removeProto, recordingLists, autosave, autosaveNow, mocking, label, comment, commentText, commentSave, compare, compareTab, compareVolatile, markForCompare, repeat, repeatStart, repeatWait, repeatStop, repeatShowFlows, code, deleteSelection, addColumn, closeDialog or workflow"})
 }
 
 pub(crate) async fn screenshot(window: AnyWindowHandle, path: PathBuf, offscreen: bool, cx: &mut AsyncApp) -> Value {

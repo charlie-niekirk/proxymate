@@ -5,7 +5,9 @@
 //! the stream panels (G6: a WebSocket's messages, badges, composer and an
 //! edited message; an event stream's events and fields), the Rules
 //! window (G7: groups, origin badges, a rule with every kind of action
-//! form and a dry run), the Breakpoint Editor and Compose (G8: header
+//! form and a dry run), the Scripts window (G10: the list by kind, a
+//! rewrite's dry run with its changed line, a view script's Where it
+//! runs), the Breakpoint Editor and Compose (G8: header
 //! tints, a removed header, a JSON body edited as a tree, a held message
 //! as hex, Edit & Replay), the Settings window (G12: each of its eleven
 //! pages from sample settings), and the Body tab with every text-family zoo
@@ -906,6 +908,185 @@ mod render {
         );
     }
 
+    /// The Scripts window (G10): the list grouped by kind (an agent's
+    /// script badged), a rewrite script's dry run with its before and after
+    /// (the added header tinted), and a view script's "Where it runs" with
+    /// its test views, in each theme.
+    fn scripts_renders(mode: Mode) {
+        use pm_model::{RequestHead, Script, ScriptKind, ScriptTestResult, ScriptView, ScriptViewKind};
+        use proxymate_native::features::scripts::form::{Tab, TestState};
+        use proxymate_native::features::scripts::window::{LIST_WIDTH, ScriptsWindow, Target};
+
+        let mut cx = context();
+        cx.update(|cx| {
+            use proxymate_native::prefs::{self, Appearance};
+            prefs::update(cx, |p| {
+                p.appearance = if mode.is_dark() {
+                    Appearance::Dark
+                } else {
+                    Appearance::Light
+                }
+            });
+            pm_theme::kit::apply(mode, cx);
+        });
+        let script = |id: &str, name: &str, kind: ScriptKind, origin: RuleOrigin| Script {
+            id: id.into(),
+            origin,
+            updated_at_ms: 1.0,
+            ..pm_view::scripts::new_script(
+                kind,
+                Some(name),
+                pm_core::Engine::script_templates()
+                    .iter()
+                    .find(|t| t.kind == kind)
+                    .map_or("", |t| t.source),
+            )
+        };
+        let list = vec![
+            script("v1", "Decode base64 JSON field", ScriptKind::View, RuleOrigin::User),
+            script("r1", "Add a header", ScriptKind::Rewrite, RuleOrigin::User),
+            script(
+                "r2",
+                "Strip tracking",
+                ScriptKind::Rewrite,
+                RuleOrigin::Agent {
+                    client: "Claude".into(),
+                    session: None,
+                    created_at_ms: 0.0,
+                },
+            ),
+            script("m1", "Mock JSON", ScriptKind::Mock, RuleOrigin::User),
+        ];
+        let name = if mode.is_dark() { "dark" } else { "light" };
+        let t = mode.tokens();
+        let head = |headers: Vec<(&str, &str)>| RequestHead {
+            method: "GET".into(),
+            url: "https://api.example.com/v1/cart".into(),
+            version: HttpVersion::Http11,
+            headers: headers
+                .into_iter()
+                .map(|(n, v)| pm_model::Header {
+                    name: n.into(),
+                    value: v.into(),
+                })
+                .collect(),
+        };
+        for (target, file) in [("r1", "scripts-rewrite"), ("v1", "scripts-view")] {
+            let entries = list.clone();
+            let (handle, view) = open_offscreen(&mut cx, move |window, cx| {
+                let scripts = proxymate_native::bridge::scripts(cx);
+                scripts.update(cx, |l, _| l.value = Some(entries));
+                cx.new(|cx| {
+                    let mut w = ScriptsWindow::new(scripts, window, cx);
+                    w.go(Target::Script(target.into()), window, cx);
+                    w
+                })
+            });
+            let form = cx
+                .update(|cx| view.read(cx).form().cloned())
+                .expect("the script's form");
+            let result = if target == "r1" {
+                ScriptTestResult {
+                    kind: ScriptKind::Rewrite,
+                    error: None,
+                    request_before: Some(head(vec![("accept", "*/*")])),
+                    request_body_before: None,
+                    request: Some(head(vec![("accept", "*/*"), ("x-proxymate", "1")])),
+                    request_body: None,
+                    response_before: None,
+                    response_body_before: None,
+                    response: None,
+                    response_body: None,
+                    views: vec![],
+                    console: vec![],
+                    duration_ms: 0.4,
+                    notes: vec!["The script doesn't export onResponse.".into()],
+                }
+            } else {
+                ScriptTestResult {
+                    kind: ScriptKind::View,
+                    error: None,
+                    request_before: None,
+                    request_body_before: None,
+                    request: None,
+                    request_body: None,
+                    response_before: None,
+                    response_body_before: None,
+                    response: None,
+                    response_body: None,
+                    views: vec![ScriptView {
+                        title: "data.payload".into(),
+                        kind: ScriptViewKind::Json,
+                        text: Some("{\n  \"user\": \"ada\",\n  \"id\": 12345678901234567890\n}".into()),
+                        base64: None,
+                        mime: None,
+                        truncated: false,
+                    }],
+                    console: vec![],
+                    duration_ms: 0.2,
+                    notes: vec![],
+                }
+            };
+            cx.update(|cx| {
+                form.update(cx, |f, cx| {
+                    f.set_test(
+                        TestState {
+                            busy: false,
+                            result: Some(result),
+                            error: None,
+                        },
+                        cx,
+                    );
+                    if target == "v1" {
+                        f.set_tab(Tab::Runs, cx);
+                    }
+                });
+            });
+            let scale = cx
+                .update_window(handle, |_, window, cx| {
+                    window.render_frame(cx);
+                    window.scale_factor()
+                })
+                .unwrap();
+            let image = capture(&mut cx, handle, format!("{file}-{name}.png"));
+            let list_bg = over(
+                Rgba {
+                    a: t.muted.a * 0.2,
+                    ..t.muted
+                },
+                t.background,
+            );
+            assert_pixel(
+                &image,
+                scale,
+                (LIST_WIDTH / 2., SIZE.1 - 30.),
+                list_bg,
+                "the script list",
+            );
+            assert!(
+                has_pixel(&image, scale, 4..12, 60..400, over(t.selection_bg, list_bg)),
+                "a selected script row"
+            );
+            if target == "r1" {
+                // The added header's line in "Request after".
+                assert!(
+                    has_pixel(
+                        &image,
+                        scale,
+                        LIST_WIDTH as u32..SIZE.0 as u32,
+                        (SIZE.1 * 0.55) as u32..SIZE.1 as u32,
+                        over(t.s_2xx_bg, t.background)
+                    ),
+                    "the changed line's tint"
+                );
+            } else {
+                // The Where it runs panel paints the form's background.
+                assert_pixel(&image, scale, (SIZE.0 - 30., SIZE.1 * 0.72), t.background, "the panel");
+            }
+            cx.update_window(handle, |_, window, _| window.remove_window()).unwrap();
+        }
+    }
+
     /// Whether any pixel of `image` (in points `x`, `y` ranges) is `want`.
     fn has_pixel(
         image: &image::RgbaImage,
@@ -1425,6 +1606,9 @@ mod render {
             println!("running rules_renders ({mode:?})");
             rules_renders(mode);
             println!("passed rules_renders ({mode:?})");
+            println!("running scripts_renders ({mode:?})");
+            scripts_renders(mode);
+            println!("passed scripts_renders ({mode:?})");
             println!("running editing_renders ({mode:?})");
             editing_renders(mode);
             println!("passed editing_renders ({mode:?})");
@@ -1442,8 +1626,8 @@ mod render {
             println!("passed viewers_render ({mode:?})");
         }
         println!(
-            "render: 8 + {cases} passed (real offscreen renderer; shell, inspector, stream panels, palette, \
-             Rules window, Breakpoint Editor and Compose, the Rewrite window, the Settings window's eleven pages, and the zoo's text \
+            "render: 12 + {cases} passed (real offscreen renderer; shell, inspector, stream panels, palette, \
+             Rules window, Scripts window, Breakpoint Editor and Compose, the Rewrite window, the Settings window's eleven pages, and the zoo's text \
              viewers, in each theme)"
         );
     }

@@ -9,14 +9,14 @@ import type {
 import type { ViewerId } from "@/components/BodyViewer/registry";
 import { emptyMatcher } from "@/lib/rules";
 
-// The templates are plain .js files so the engine's tests run them too
+// The templates live with the engine (the native app embeds them too); its tests run them
 // (pm-core `scripts::tests::templates_run`).
-import decodeBase64Json from "./script-templates/decode-base64-json.js?raw";
-import decodeJwt from "./script-templates/decode-jwt.js?raw";
-import addHeader from "./script-templates/add-header.js?raw";
-import modifyJson from "./script-templates/modify-json.js?raw";
-import mockJson from "./script-templates/mock-json.js?raw";
-import websocketMessages from "./script-templates/websocket-messages.js?raw";
+import decodeBase64Json from "../../../../../crates/pm-core/src/scripts/templates/decode-base64-json.js?raw";
+import decodeJwt from "../../../../../crates/pm-core/src/scripts/templates/decode-jwt.js?raw";
+import addHeader from "../../../../../crates/pm-core/src/scripts/templates/add-header.js?raw";
+import modifyJson from "../../../../../crates/pm-core/src/scripts/templates/modify-json.js?raw";
+import mockJson from "../../../../../crates/pm-core/src/scripts/templates/mock-json.js?raw";
+import websocketMessages from "../../../../../crates/pm-core/src/scripts/templates/websocket-messages.js?raw";
 
 /**
  * Scripts (M14) on the UI side: templates, editor completions, and how the

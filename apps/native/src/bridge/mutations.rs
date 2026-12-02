@@ -1330,3 +1330,181 @@ pub fn cancel_repeat(id: pm_model::RepeatId, cx: &mut App) {
         engine.cancel_repeat(id);
     }
 }
+
+// ---- Scripts (G10) ----
+//
+// Saving evaluates a script (its top-level code runs, with the traffic
+// timeout), so every write runs on the background executor, never on the
+// tokio threads. Each write reads the list back in the same task and sets
+// the scripts push with it (no publisher tick needed, and tests without a
+// bridge see it); the rule form's script list goes stale.
+
+/// Runs a script write, then sets the list as the engine now holds it.
+fn script_write<T: Send + 'static>(
+    write: impl FnOnce(&Engine) -> Result<T, pm_core::Error> + Send + 'static,
+    done: impl FnOnce(T, &mut App) + 'static,
+    failed: impl FnOnce(String, &mut App) + 'static,
+    cx: &mut App,
+) {
+    let Some(engine) = engine(cx) else {
+        cx.defer(move |cx| failed("No engine".into(), cx));
+        return;
+    };
+    let task = cx.background_spawn(async move {
+        let answer = write(&engine);
+        (answer, engine.scripts())
+    });
+    cx.spawn(async move |cx| {
+        let (answer, list) = task.await;
+        cx.update(|cx| {
+            super::set_scripts(list, cx);
+            match answer {
+                Ok(answer) => done(answer, cx),
+                Err(err) => failed(err.to_string(), cx),
+            }
+        });
+    })
+    .detach();
+}
+
+/// Saves a script: new without an id (it gets one), else replacing the
+/// one with its id. Evaluating it may fail: `failed` shows why inline.
+pub fn save_script(
+    script: pm_model::Script,
+    done: impl FnOnce(pm_model::Script, &mut App) + 'static,
+    failed: impl FnOnce(String, &mut App) + 'static,
+    cx: &mut App,
+) {
+    script_write(
+        move |e| {
+            if script.id.is_empty() {
+                e.create_script(script)
+            } else {
+                e.update_script(script)
+            }
+        },
+        done,
+        failed,
+        cx,
+    );
+}
+
+pub fn set_script_enabled(id: String, enabled: bool, cx: &mut App) {
+    script_write(
+        move |e| e.set_script_enabled(&id, enabled),
+        |_, _| {},
+        |err, cx| report_error("Couldn't change the script", err, cx),
+        cx,
+    );
+}
+
+/// Deletes a script; one a rule runs is refused, naming the rules.
+pub fn delete_script(
+    id: String,
+    done: impl FnOnce(&mut App) + 'static,
+    failed: impl FnOnce(String, &mut App) + 'static,
+    cx: &mut App,
+) {
+    script_write(move |e| e.delete_script(&id), |(), cx| done(cx), failed, cx);
+}
+
+/// "Remove agent scripts": every script an agent made that no rule runs.
+pub fn delete_agent_scripts(cx: &mut App) {
+    script_write(
+        |e| e.delete_agent_scripts(),
+        |n, cx| {
+            clipboard::success(
+                &format!("Removed {n} agent script{}", if n == 1 { "" } else { "s" }),
+                None,
+                cx,
+            )
+        },
+        |err, cx| report_error("Couldn't delete agent scripts", err, cx),
+        cx,
+    );
+}
+
+/// Import…: a `.js` file (with Proxymate's header, or a plain module whose
+/// kind comes from its exports) saved as a new user script.
+pub fn import_script(path: std::path::PathBuf, done: impl FnOnce(pm_model::Script, &mut App) + 'static, cx: &mut App) {
+    script_write(
+        move |e| {
+            let text = std::fs::read_to_string(&path)
+                .map_err(|err| pm_core::Error::Invalid(format!("{}: {err}", path.display())))?;
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+            e.import_script(&text, name.as_deref(), RuleOrigin::User)
+        },
+        done,
+        |err, cx| report_error("Couldn't import the script", err, cx),
+        cx,
+    );
+}
+
+/// Export…: the script as a `.js` file with its metadata header.
+pub fn export_script(id: String, path: std::path::PathBuf, cx: &mut App) {
+    let shown = path.display().to_string();
+    run(
+        "Couldn't export the script",
+        move |e| {
+            let text = e.export_script(&id)?;
+            std::fs::write(&path, text).map_err(|err| pm_core::Error::Invalid(format!("{}: {err}", path.display())))
+        },
+        move |(), cx| clipboard::success("Script exported", Some(shown), cx),
+        cx,
+    );
+}
+
+/// Test: the engine's dry run against a recorded flow, on the tokio
+/// runtime (it awaits a script worker). Nothing is sent or saved.
+pub fn test_script(
+    store: StoreId,
+    flow: pm_model::FlowId,
+    spec: pm_model::ScriptTestSpec,
+    done: impl FnOnce(Result<pm_model::ScriptTestResult, String>, &mut App) + 'static,
+    cx: &mut App,
+) {
+    run_async(
+        move |engine| async move { engine.test_script(store, flow, spec).await.map_err(|e| e.to_string()) },
+        done,
+        cx,
+    );
+}
+
+/// Clears the script console; the push brings the (empty) list back.
+pub fn clear_script_console(cx: &mut App) {
+    run(
+        "Couldn't clear the console",
+        |e| {
+            e.clear_script_console();
+            Ok(())
+        },
+        |(), cx| {
+            let c = keys::script_caches(cx);
+            c.console.update(cx, |c, cx| c.invalidate(|_, _| true, cx));
+        },
+        cx,
+    );
+}
+
+/// "Create rule for selected flow": the engine drafts a Rewrite (or, for a
+/// mock script, Map Local) rule from the flow; `done` gets it to open
+/// unsaved, running only the script.
+pub fn draft_rule_for_script(
+    store: StoreId,
+    flow: pm_model::FlowId,
+    script: pm_model::Script,
+    done: impl FnOnce(Rule, &mut App) + 'static,
+    cx: &mut App,
+) {
+    let preset = if script.kind == pm_model::ScriptKind::Mock {
+        pm_model::PresetKind::MapLocal
+    } else {
+        pm_model::PresetKind::Rewrite
+    };
+    run(
+        "Couldn't draft the rule",
+        move |e| e.draft_rule_in(store, flow, preset),
+        move |draft, cx| done(pm_view::scripts::rule_for_script(draft, &script), cx),
+        cx,
+    );
+}

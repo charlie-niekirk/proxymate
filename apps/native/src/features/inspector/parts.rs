@@ -515,7 +515,8 @@ pub fn operation_line(op: &OperationMatch, t: &Tokens) -> AnyElement {
 
 /// What rules did to the flow: a badge per applied rule (click opens it,
 /// right-click for its menu), and why a body was left alone, a timed-out
-/// breakpoint or a mocked response. Script failures are G10's.
+/// breakpoint or a mocked response, and each script that failed on the
+/// flow (it went on without it; G10): click opens the script.
 pub fn rule_badges(rules: &FlowRules, t: &Tokens) -> Option<AnyElement> {
     let notes: Vec<String> = [
         rules
@@ -529,7 +530,7 @@ pub fn rule_badges(rules: &FlowRules, t: &Tokens) -> Option<AnyElement> {
     .into_iter()
     .flatten()
     .collect();
-    if rules.applied.is_empty() && notes.is_empty() {
+    if rules.applied.is_empty() && notes.is_empty() && rules.scripts.is_empty() {
         return None;
     }
     let badges = rules.applied.iter().enumerate().map(|(i, r)| {
@@ -602,6 +603,13 @@ pub fn rule_badges(rules: &FlowRules, t: &Tokens) -> Option<AnyElement> {
             .child(pm_widgets::icon(IconName::PencilLine, t.rule.hsla(), 12.))
             .child(div().mr(px(4.)).text_color(t.muted_foreground.hsla()).child("Rules"))
             .children(badges)
+            .children(
+                rules
+                    .scripts
+                    .iter()
+                    .enumerate()
+                    .map(|(i, issue)| script_issue(i, issue, t)),
+            )
             .children(notes.into_iter().map(|n| {
                 div()
                     .flex()
@@ -613,6 +621,41 @@ pub fn rule_badges(rules: &FlowRules, t: &Tokens) -> Option<AnyElement> {
             }))
             .into_any_element(),
     )
+}
+
+/// A script that failed on the flow: "Script “<name>” failed", the phase
+/// and the error's first line; click opens it, right-click copies.
+fn script_issue(i: usize, issue: &pm_model::ScriptIssue, t: &Tokens) -> AnyElement {
+    let (title, detail) = pm_view::scripts::issue_texts(issue);
+    let tip: SharedString = issue.message.clone().into();
+    let id: SharedString = issue.script_id.clone().into();
+    let menu = issue.clone();
+    div()
+        .id(("script-issue", i))
+        .role(Role::Button)
+        .aria_label(SharedString::from(format!("{title}: {detail}")))
+        .h(px(20.))
+        .max_w_full()
+        .px(px(6.))
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .rounded(px(3.))
+        .bg(t.s_5xx_bg.hsla())
+        .text_color(t.s_5xx.hsla())
+        .cursor_pointer()
+        .child(pm_widgets::icon(IconName::FileCode, t.s_5xx.hsla(), 12.))
+        .child(div().flex_none().font_weight(FontWeight::MEDIUM).child(title))
+        .child(div().min_w_0().truncate().opacity(0.8).child(detail))
+        .tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx))
+        .on_click(move |_, window, cx| {
+            window.dispatch_action(Box::new(crate::features::scripts::OpenScript { id: id.clone() }), cx)
+        })
+        .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, window, cx| {
+            crate::features::scripts::menus::issue(&menu).show(e.position, window, cx);
+        })
+        .test_support()
+        .into_any_element()
 }
 
 /// Under a passthrough flow's Response tabs: it wasn't decrypted.
