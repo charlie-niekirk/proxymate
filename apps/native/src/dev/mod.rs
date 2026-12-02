@@ -122,6 +122,21 @@
 //!   (answers with the sent flow, now selected) and `{"composeScreenshot":
 //!   "/abs/x.png"}`; Compose verbs answer with its draft.
 //!
+//! - Rewrite (G9, `dev/rewrite.rs`): `{"rewrite": {"flow": 3}}` opens the
+//!   Rewrite window on the shown tab's flow 3, `{"rewrite": {"rule":
+//!   "<id>"}}` reopens a saved rule on a flow it matches (Edit visually…),
+//!   `{"rewrite": null}` closes it; `{"rewriteEdit": {"side": "response",
+//!   "tab": "Body", "json": [{"set": "/a", "raw": "1"}, {"rename": "/b",
+//!   "key": "c"}, {"add": "", "key": "k", "raw": "true"}, {"remove": "/d"}],
+//!   "headers": [{"name": "X-A", "value": "1" | null}], "query": […],
+//!   "form": […], "status": 404, "whole": true, "textMode": "replace",
+//!   "find": [["old", "new"]],
+//!   "panel": "actions", "name": "…", "chip": "glob" | "advanced",
+//!   "anyMethod": true, "save": true}}` edits it like a user (waiting for
+//!   the preview), and `{"rewriteScreenshot": "/abs/x.png"}`. Each answers
+//!   with the actions a save makes, the kept ones, the preview's verdict
+//!   and, after a save, the saved rule.
+//!
 //! - macOS integration (G13, `dev/integration.rs`): `{"open": "cert-wizard"
 //!   | "device-setup:<tab>" | "intercept" | "system-proxy" | "certificate"}`,
 //!   `{"close": true}`, `{"deviceTab": "android"}`, `{"intercept": "chrome"}`
@@ -157,6 +172,7 @@ use crate::prefs::Appearance;
 
 mod editing;
 mod integration;
+mod rewrite;
 mod rules;
 mod settings;
 mod workflow;
@@ -288,6 +304,9 @@ async fn run(command: Value, cx: &mut AsyncApp) -> Value {
     if let Some(answer) = editing::command(&command, cx).await {
         return answer;
     }
+    if let Some(answer) = rewrite::command(&command, cx).await {
+        return answer;
+    }
     if let Some(answer) = rules::command(&command, cx).await {
         return answer;
     }
@@ -325,7 +344,7 @@ async fn run(command: Value, cx: &mut AsyncApp) -> Value {
         let offscreen = command.get("offscreen").and_then(Value::as_bool).unwrap_or(false);
         return screenshot(window, PathBuf::from(path), offscreen, cx).await;
     }
-    json!({"error": "unknown command: try theme, screenshot, click, imageZoom, fontSample, decodeAs, decodedPick, toast, select, selectIds, selectAll, scrollTo, headerColumns, filter, search, protocol, content, scope, keys, palette, command, store, openDocument, closeDocument, saveSession, exportHar, recording, clear, contextMenu, sidebarFilter, workspace, autoSelect, table, requestTab, responseTab, focus, curl, inspector, streamSelect, streamDirection, streamSearch, streamViewer, wsOriginal, wsCompose, wsComposeSend, stream, wsSend, wsClose, rules, openRule, newRule, preset, ruleEdit, saveRule, testRule, deleteRule, throttle, noCache, noCookies, breakpointTimeout, rulesMenu, rulesClick, rulesDrag, rulesSelect, rulesRename, rulesScreenshot, viewer, loadAll, highlightAnyway, body, breakpoints, breakpoint, breakpointSelect, breakpointEdit, breakpointKeys, breakpointType, breakpointAction, breakpointMenu, breakpointScreenshot, replay, editReplay, replaySelection, compose, composeEdit, composeSend, composeScreenshot, open, close, deviceTab, intercept, neverRecord, injectDevices, integration, settings, settingsEdit, settingsChoose, settingsPress, settingsClick, settingsMenu, settingsScreenshot, settingsState, appearance, mockFrom, mockFromFile, importOpenApi, generateMocks, removeMockSource, removeOpenApi, importProto, removeProto, recordingLists, autosave, autosaveNow, mocking, label, comment, commentText, commentSave, compare, compareTab, compareVolatile, markForCompare, repeat, repeatStart, repeatWait, repeatStop, repeatShowFlows, code, deleteSelection, addColumn, closeDialog or workflow"})
+    json!({"error": "unknown command: try theme, screenshot, click, imageZoom, fontSample, decodeAs, decodedPick, toast, select, selectIds, selectAll, scrollTo, headerColumns, filter, search, protocol, content, scope, keys, palette, command, store, openDocument, closeDocument, saveSession, exportHar, recording, clear, contextMenu, sidebarFilter, workspace, autoSelect, table, requestTab, responseTab, focus, curl, inspector, streamSelect, streamDirection, streamSearch, streamViewer, wsOriginal, wsCompose, wsComposeSend, stream, wsSend, wsClose, rules, openRule, newRule, preset, ruleEdit, saveRule, testRule, deleteRule, throttle, noCache, noCookies, breakpointTimeout, rulesMenu, rulesClick, rulesDrag, rulesSelect, rulesRename, rulesScreenshot, viewer, loadAll, highlightAnyway, body, breakpoints, breakpoint, breakpointSelect, breakpointEdit, breakpointKeys, breakpointType, breakpointAction, breakpointMenu, breakpointScreenshot, replay, editReplay, replaySelection, compose, composeEdit, composeSend, composeScreenshot, rewrite, rewriteEdit, rewriteScreenshot, open, close, deviceTab, intercept, neverRecord, injectDevices, integration, settings, settingsEdit, settingsChoose, settingsPress, settingsClick, settingsMenu, settingsScreenshot, settingsState, appearance, mockFrom, mockFromFile, importOpenApi, generateMocks, removeMockSource, removeOpenApi, importProto, removeProto, recordingLists, autosave, autosaveNow, mocking, label, comment, commentText, commentSave, compare, compareTab, compareVolatile, markForCompare, repeat, repeatStart, repeatWait, repeatStop, repeatShowFlows, code, deleteSelection, addColumn, closeDialog or workflow"})
 }
 
 pub(crate) async fn screenshot(window: AnyWindowHandle, path: PathBuf, offscreen: bool, cx: &mut AsyncApp) -> Value {

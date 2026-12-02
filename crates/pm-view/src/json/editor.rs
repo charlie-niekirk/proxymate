@@ -439,6 +439,12 @@ impl JsonEditorModel {
         }
     }
 
+    /// Replaces the document as one undoable edit (G9's edits by JSON
+    /// pointer from the dev remote).
+    pub fn edit_root(&mut self, next: Arc<Node>) {
+        self.change(next);
+    }
+
     fn change(&mut self, next: Arc<Node>) {
         if Arc::ptr_eq(&next, self.doc.value()) {
             return;

@@ -273,6 +273,14 @@ pub fn open_from_env(cx: &mut App) {
     }
 }
 
+/// The rule the Rules window's form holds, if it is `id` (as edited, so
+/// G9's Edit visually… takes unsaved changes along).
+pub fn form_rule(id: &str, cx: &App) -> Option<Rule> {
+    let (_, view) = RulesWindow::global(cx)?;
+    let form = view.read(cx).form()?.read(cx);
+    (form.rule().id == id).then(|| form.live())
+}
+
 /// The rule book as last pushed.
 pub fn book(cx: &mut App) -> Option<pm_model::RuleBook> {
     bridge::rule_book(cx).read(cx).value.clone()
