@@ -86,8 +86,17 @@ pub fn rule_menu(rule: &Rule, rules: &[Rule], groups: &[RuleGroup]) -> Menu {
                 enabled: !rule.enabled,
             },
         )
-        .item("Duplicate", DuplicateRule { id: rid.clone() })
-        .separator();
+        .item("Duplicate", DuplicateRule { id: rid.clone() });
+    // G9: a rule with visual rewrites reopens in the Rewrite window.
+    let menu = if crate::features::rewrite::offers_edit_visually(rule) {
+        menu.item(
+            "Edit visually…",
+            crate::features::rewrite::EditVisually { id: rid.clone() },
+        )
+    } else {
+        menu
+    }
+    .separator();
     let menu = if index == 0 {
         menu.disabled("Move to top", top)
     } else {

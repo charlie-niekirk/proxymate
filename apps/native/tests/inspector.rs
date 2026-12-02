@@ -385,6 +385,7 @@ fn the_flow_row_menu_copies_cells_and_filters(cx: &mut TestAppContext) {
             "—",
             "Map Local…",
             "Breakpoint…",
+            "Rewrite…",
             "Script",
             "—",
             "Export HAR…",

@@ -1,8 +1,8 @@
 //! The shell chrome's actions (toolbar, sidebar, filter bar, footer):
-//! the sidebar's scopes and SSL toggles, and the targets that belong to
-//! later phases (the inspector's Rewrite…: G9), which say so in a toast
-//! until those phases replace the handlers. G7's `features::rules`
-//! handles [`OpenRule`]; G8's `features::compose` handles [`Compose`];
+//! the sidebar's scopes and SSL toggles, and the targets other features
+//! handle. G7's `features::rules` handles [`OpenRule`]; G8's
+//! `features::compose` handles [`Compose`]; G9's `features::rewrite`
+//! handles [`RewriteFlow`];
 //! G11's `features::workflow` handles [`OpenComment`]; G12's
 //! `features::settings` handles [`OpenSettings`]; G13's
 //! `features::integration` handles [`OpenDeviceSetup`] and
@@ -10,7 +10,6 @@
 
 use gpui_kit::{App, SharedString};
 
-use crate::features::clipboard::info;
 use crate::features::documents::with_workspace;
 
 /// Scopes the table to one app (`None`: all traffic).
@@ -77,7 +76,7 @@ pub struct OpenComment {
     pub id: pm_model::FlowId,
 }
 
-/// The Rewrite dialog for one flow (G9 builds it).
+/// The Rewrite window for one flow (`features::rewrite`).
 #[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
 #[action(namespace = proxymate, no_json)]
 pub struct RewriteFlow {
@@ -118,8 +117,5 @@ pub fn register(cx: &mut App) {
     cx.on_action(|a: &SetAppSslExcluded, cx| {
         let (app, excluded) = (a.app.to_string(), a.excluded);
         with_workspace(cx, |w, cx| w.set_app_ssl_excluded(app, excluded, cx));
-    });
-    cx.on_action(|_: &RewriteFlow, cx| {
-        info("Rewrite", Some("The Rewrite dialog arrives in G9.".into()), cx);
     });
 }

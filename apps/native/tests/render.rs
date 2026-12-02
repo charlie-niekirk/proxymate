@@ -876,8 +876,9 @@ mod render {
         let name = if mode.is_dark() { "dark" } else { "light" };
         let image = capture(&mut cx, handle.into(), format!("rules-{name}.png"));
         let t = mode.tokens();
-        // The form's pane: its plain background right of the name field.
-        assert_pixel(&image, scale, (SIZE.0 - 30., 75.), t.background, "the form");
+        // The form's pane: its plain background right of the name field
+        // (left of G9's Edit visually button).
+        assert_pixel(&image, scale, (SIZE.0 - 170., 75.), t.background, "the form");
         // The list: its tinted background, a selected row and a group header.
         let list = over(
             Rgba {
@@ -1330,6 +1331,180 @@ mod render {
         );
     }
 
+    /// The Rewrite window (G9): the sample flow with its response's role
+    /// edited, the preview from an injected dry run (a changed header, the
+    /// body's changed lines), then the request's form and the Actions panel
+    /// under Advanced…, in each theme.
+    fn rewrite_renders(mode: Mode) {
+        use pm_view::rewrite::session::PointerEdit;
+        use pm_view::rewrite::view::{Panel, PreviewState};
+        use proxymate_native::features::rewrite::RewriteWindow;
+        use proxymate_native::features::rewrite::window::DEFAULT_SIZE;
+
+        let mut cx = context();
+        cx.update(|cx| pm_theme::kit::apply(mode, cx));
+        let name = if mode.is_dark() { "dark" } else { "light" };
+        let t = mode.tokens();
+        let handle = cx
+            .update(|cx| {
+                let options = WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(gpui_kit::Bounds {
+                        origin: point(px(0.), px(0.)),
+                        size: size(px(DEFAULT_SIZE.0), px(DEFAULT_SIZE.1)),
+                    })),
+                    focus: false,
+                    show: false,
+                    ..Default::default()
+                };
+                cx.open_window(options, |window, cx| {
+                    let view = cx.new(RewriteWindow::new);
+                    view.update(cx, |w, cx| w.set_loaded(sample::rewrite(), window, cx));
+                    cx.new(|cx| gpui_kit::base::Root::new(view, window, cx))
+                })
+            })
+            .expect("open the Rewrite window");
+        cx.run_until_parked();
+        let handle: gpui_kit::AnyWindowHandle = handle.into();
+        let editor = cx
+            .update_window(handle, |root, _, cx| {
+                let root = root.downcast::<gpui_kit::base::Root>().unwrap();
+                let view = root.read(cx).view().clone().downcast::<RewriteWindow>().unwrap();
+                view.read(cx).editor().cloned().unwrap()
+            })
+            .unwrap();
+        // The edit, and the dry run an engine would answer with.
+        let after = sample::REWRITE_BODY.replace("\"user\"", "\"admin\"");
+        cx.update_window(handle, |_, window, cx| {
+            editor.update(cx, |e, cx| {
+                e.edit_tree(
+                    Phase::Response,
+                    &PointerEdit::Set {
+                        pointer: "/role".into(),
+                        raw: "\"admin\"".into(),
+                    },
+                    window,
+                    cx,
+                );
+                e.headers(Phase::Response)
+                    .clone()
+                    .update(cx, |h, cx| h.push("x-rewritten", "1", cx));
+                e.set_preview(
+                    PreviewState {
+                        result: Some(pm_model::RuleTestResult {
+                            matched: true,
+                            mismatch: None,
+                            response_matched: Some(true),
+                            request: sample::detail().request,
+                            request_body: Some("item=42&qty=1&q=a".into()),
+                            response: Some(pm_model::ResponseHead {
+                                status: 200,
+                                reason: "OK".into(),
+                                version: pm_model::HttpVersion::Http2,
+                                headers: vec![
+                                    sample::header("content-type", "application/json"),
+                                    sample::header("cache-control", "no-store"),
+                                    sample::header("x-rewritten", "1"),
+                                ],
+                            }),
+                            response_body: Some(after.clone()),
+                            notes: vec![],
+                            request_body_truncated: false,
+                            response_body_truncated: false,
+                        }),
+                        busy: false,
+                        error: None,
+                    },
+                    cx,
+                );
+            })
+        })
+        .unwrap();
+        cx.run_until_parked();
+        let scale = cx
+            .update_window(handle, |_, window, cx| {
+                window.render_frame(cx);
+                window.scale_factor()
+            })
+            .unwrap();
+        let image = capture(&mut cx, handle, format!("rewrite-{name}.png"));
+        let (w, h) = (DEFAULT_SIZE.0 as u32, DEFAULT_SIZE.1 as u32);
+        let split = (DEFAULT_SIZE.0 * 0.6) as u32;
+        assert_pixel(
+            &image,
+            scale,
+            (DEFAULT_SIZE.0 - 6., DEFAULT_SIZE.1 - 60.),
+            t.background,
+            "the window",
+        );
+        assert!(
+            has_pixel(
+                &image,
+                scale,
+                8..split - 20,
+                200..h - 60,
+                over(t.diff_change_bg, t.background)
+            ),
+            "the edited value's row tinted"
+        );
+        assert!(
+            has_pixel(
+                &image,
+                scale,
+                split + 20..w - 8,
+                200..h - 60,
+                over(t.diff_add_bg, t.background)
+            ),
+            "the preview's added header and line"
+        );
+        assert!(
+            has_pixel(
+                &image,
+                scale,
+                split + 20..w - 8,
+                200..h - 60,
+                over(t.diff_del_bg, t.background)
+            ),
+            "the preview's removed line"
+        );
+        assert!(
+            has_pixel(&image, scale, w - 140..w, h - 50..h, t.primary),
+            "Create rule"
+        );
+
+        // The request's form, Advanced…'s builder and the Actions panel.
+        cx.update_window(handle, |_, window, cx| {
+            editor.update(cx, |e, cx| {
+                e.set_side(Phase::Request, cx);
+                let form = e.body(Phase::Request).form().cloned().unwrap();
+                form.update(cx, |f, cx| {
+                    let qty = f.rows().iter().find(|r| r.name == "qty").unwrap().clone();
+                    f.set(qty.id, &qty.name, "3", window, cx);
+                });
+                e.pick(None, window, cx);
+                e.set_panel(Panel::Actions, cx);
+            })
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+            .unwrap();
+        let image = capture(&mut cx, handle, format!("rewrite-advanced-{name}.png"));
+        assert!(
+            has_pixel(
+                &image,
+                scale,
+                8..split - 20,
+                400..h - 60,
+                over(t.diff_change_bg, t.background)
+            ),
+            "the changed form field tinted"
+        );
+        assert!(
+            has_pixel(&image, scale, w - 140..w, h - 50..h, t.primary),
+            "Create rule, still enabled"
+        );
+    }
+
     /// The Settings window (G12): every page, from the sample settings.
     /// Each page's background, the page list's tint and its current row
     /// must be their tokens.
@@ -1437,6 +1612,9 @@ mod render {
             println!("running editing_renders ({mode:?})");
             editing_renders(mode);
             println!("passed editing_renders ({mode:?})");
+            println!("running rewrite_renders ({mode:?})");
+            rewrite_renders(mode);
+            println!("passed rewrite_renders ({mode:?})");
             println!("running settings_renders ({mode:?})");
             let pages = settings_renders(mode);
             println!("passed settings_renders ({mode:?}): {pages} pages");
@@ -1448,8 +1626,8 @@ mod render {
             println!("passed viewers_render ({mode:?})");
         }
         println!(
-            "render: 10 + {cases} passed (real offscreen renderer; shell, inspector, stream panels, palette, \
-             Rules window, Scripts window, Breakpoint Editor and Compose, the Settings window's eleven pages, and the zoo's text \
+            "render: 12 + {cases} passed (real offscreen renderer; shell, inspector, stream panels, palette, \
+             Rules window, Scripts window, Breakpoint Editor and Compose, the Rewrite window, the Settings window's eleven pages, and the zoo's text \
              viewers, in each theme)"
         );
     }
